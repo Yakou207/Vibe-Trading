@@ -438,6 +438,21 @@ The earlier QFQ result is rejected because future corporate actions rewrite the 
 scale and break immutable incremental reproducibility. These HFQ values are still historical
 research, not a profit promise or live-trading approval.
 
+## 2026-12-12 insufficient-cash audit fix
+
+- Symptom: `validation_report.json` `FAILED` for every cycle 2026-12-01..12-10, failures
+  `execution anomaly for blocked reason insufficient_cash` (12-01: 300124.SZ, 600549.SH, 603296.SH;
+  12-09: 601872.SH, 601919.SH, 603799.SH, 603993.SH).
+- Cause: uncapped targets (up to 20 names x 8% = 160%) and buys in code order; see `AGENTS.md`.
+- Fix: `_cash_shortfall_verified` in `src/fintech_quant/reports/paper_validation.py`. A read-only
+  re-audit of the 39 counted cycles returns `COLLECTING`, no failures,
+  `constraint_blocks={"insufficient_cash": 7}`.
+- The 2026-12-10 cycle queued 20 targets, so the 12-11 open will block a few more buys; they now
+  verify instead of failing the audit.
+- The 12-11 post-close run failed all five attempts on the local proxy (`127.0.0.1:1082`: proxy
+  disconnects, SSL EOF, stage timeouts). Direct access works for Sina and the Eastmoney valuation
+  endpoint but hangs on Eastmoney's index endpoint, so the proxy cannot simply be dropped.
+
 ## PnL dashboard
 
 The local dashboard at

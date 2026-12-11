@@ -68,6 +68,26 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
+### 2026-12-12 auditor: verified insufficient cash is not an anomaly (not a strategy change)
+
+- The audit was `FAILED` from the 2026-12-01 cycle through 2026-12-10 (`valid_sessions=39`). The
+  only failing gate was `execution_integrity`: seven buys blocked as `insufficient_cash` on 12-01
+  (3) and 12-09 (4), a reason missing from `_ALLOWED_BLOCK_REASONS`.
+- Cause: every name passing 70/0.8 gets 8% and nothing caps their number, so queued targets summed
+  to 104% (11-27), 136% (11-30), 152% (12-08) and 160% (12-10). The account buys in stock-code
+  order until cash runs out. The formal backtest does the same and skips the rest without
+  recording them, so paper and backtest still agree.
+- The auditor now accepts `insufficient_cash` only for a buy where the cash left when the account
+  reached it (after the last trade whose code sorts before it) could not pay one lot plus cost.
+  Anything else is still an anomaly. Re-auditing the 39 sessions read-only gives `COLLECTING` with
+  no failures and all seven blocks verified. The cycle-local 12-01..12-10 reports stay as written;
+  the next accepted cycle publishes the new audit.
+- Known strategy weaknesses, left alone during the window and to be fixed only in a new epoch with
+  pre-registered rules: no cap on total target weight, and fills follow stock code, not score
+  (12-09 skipped the top score, 603799.SH at 82.5, because its code sorts last).
+- At 39 sessions the excess return against CSI 300 was -2.03% (paper -5.71%, CSI 300 -3.68%), so
+  the positive-excess gate would fail at review today.
+
 ### 2026-11-22 provider-stall fix and late catch-up of 2026-11-18..11-20 (not a strategy change)
 
 - From the 2026-11-18 run the local proxy stalled connections. AkShare's Eastmoney index call and

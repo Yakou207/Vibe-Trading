@@ -472,6 +472,13 @@ def _audit_cycle(
     for blocked in blocked_orders:
         item = _mapping(blocked, "blocked paper order")
         reason = str(item.get("reason", ""))
+        if reason == "insufficient_cash":
+            if _cash_shortfall_verified(item, trades, account, bars, cost_model, cycle_date):
+                blocks[reason] += 1
+            else:
+                failures.append(f"{cycle_date}: execution anomaly for unverified insufficient cash")
+                execution_valid = False
+            continue
         if reason not in _ALLOWED_BLOCK_REASONS:
             failures.append(f"{cycle_date}: execution anomaly for blocked reason {reason}")
             execution_valid = False
@@ -498,6 +505,43 @@ def _audit_cycle(
         "trade_count": len(trades),
         "constraint_blocks": blocks,
     }
+
+
+def _cash_shortfall_verified(
+    blocked: Mapping[str, object],
+    trades: Sequence[object],
+    account: Mapping[str, object],
+    bars: Mapping[str, Mapping[str, object]],
+    cost_model: AShareCostModel,
+    cycle_date: date,
+) -> bool:
+    """True when the cash left at the moment the account reached this buy could not pay for one
+    lot of it. Targets are not capped at 100% of NAV, so once their sum passes it the last names
+    in execution order go unfilled; the backtest skips them the same way without recording them.
+
+    The account works through symbols in code order, one order each, so the cash available to a
+    blocked buy is the cash after the last trade whose symbol sorts before it. Before the day's
+    first trade it is that trade's cash with the trade undone, and on a day with no trade it is
+    the account's closing cash."""
+    symbol = str(blocked.get("symbol", ""))
+    bar = bars.get(symbol)
+    if blocked.get("action") != "buy" or bar is None:
+        return False
+    items = sorted(
+        (_mapping(trade, "paper trade") for trade in trades), key=lambda t: str(t.get("symbol", ""))
+    )
+    earlier = [t for t in items if str(t.get("symbol", "")) < symbol]
+    if earlier:
+        available = float(earlier[-1]["cash"])
+    elif items:
+        first = items[0]
+        signed = 1.0 if first.get("action") == "buy" else -1.0
+        available = float(first["cash"]) + signed * float(first["notional"]) + float(first["total_cost"])
+    else:
+        available = float(account.get("cash", 0.0))
+    price = round(float(bar.get("execution_price", bar.get("open", bar["close"]))) * 1.0005, 6)
+    lot_notional = round(100 * price, 6)
+    return lot_notional + cost_model.buy_cost(lot_notional, cycle_date).total > available
 
 
 def _verified_references(

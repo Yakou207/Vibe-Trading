@@ -8,12 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from fintech_quant.backtesting.costs import AShareCostModel
 from fintech_quant.execution.paper_evidence import (
     approved_paper_policy,
     canonical_json_sha256,
     file_reference,
 )
-from fintech_quant.reports.paper_validation import audit_paper_validation
+from fintech_quant.reports.paper_validation import _cash_shortfall_verified, audit_paper_validation
 
 
 def test_audit_reports_no_evidence_for_anchor_only(tmp_path: Path) -> None:
@@ -121,6 +122,53 @@ def test_allowed_market_constraint_blocks_are_counted(tmp_path: Path) -> None:
 
     assert report["status"] == "ELIGIBLE_FOR_REVIEW"
     assert report["metrics"]["constraint_blocks"] == {"limit_down": 1}
+
+
+def test_insufficient_cash_with_cash_to_spare_is_an_execution_anomaly(tmp_path: Path) -> None:
+    anchor, cycles = _write_passing_series(
+        tmp_path, sessions=40, span_days=56, blocked_reason="insufficient_cash"
+    )
+
+    report = audit_paper_validation(anchor, cycles)
+
+    assert report["status"] == "FAILED"
+    assert "unverified insufficient cash" in " ".join(report["failures"])
+
+
+COSTS = AShareCostModel(commission_rate=0.0003, minimum_commission=5.0, include_stamp_duty=True)
+BAR = {"B.SH": {"execution_price": 10.0, "close": 10.0}}  # one lot of B: 1000.5 + 5 commission
+
+
+def _trade(symbol: str, action: str, cash: float, notional: float = 1000.0) -> dict[str, object]:
+    return {"symbol": symbol, "action": action, "cash": cash, "notional": notional, "total_cost": 5.0}
+
+
+@pytest.mark.parametrize(
+    ("trades", "account_cash", "verified"),
+    [
+        ([_trade("A.SH", "buy", 1005.0)], 0.0, True),  # 1005.0 left, one lot costs 1005.5
+        ([_trade("A.SH", "buy", 1006.0)], 0.0, False),  # it would have fit
+        # a sell after B in code order freed cash too late to matter
+        ([_trade("A.SH", "buy", 300.0), _trade("C.SH", "sell", 20000.0)], 20000.0, True),
+        # B comes first: the cash before the day's first trade (a sell of C) counts
+        ([_trade("C.SH", "sell", 1500.0)], 1500.0, True),  # 1500 - 1000 + 5 = 505 before it
+        ([_trade("C.SH", "buy", 5.0)], 5.0, False),  # 5 + 1000 + 5 = 1010 before it
+        ([], 900.0, True),  # no trade: the closing cash is what it had
+        ([], 2000.0, False),
+    ],
+)
+def test_cash_shortfall_is_checked_at_the_point_the_buy_was_reached(
+    trades: list[dict[str, object]], account_cash: float, verified: bool
+) -> None:
+    blocked = {"symbol": "B.SH", "action": "buy", "reason": "insufficient_cash"}
+    assert _cash_shortfall_verified(
+        blocked, trades, {"cash": account_cash}, BAR, COSTS, date(2026, 12, 9)
+    ) is verified
+
+
+def test_insufficient_cash_on_a_sell_is_never_verified() -> None:
+    blocked = {"symbol": "B.SH", "action": "sell", "reason": "insufficient_cash"}
+    assert not _cash_shortfall_verified(blocked, [], {"cash": 0.0}, BAR, COSTS, date(2026, 12, 9))
 
 
 def test_v1_cycles_never_count_as_validation_evidence(tmp_path: Path) -> None:
@@ -360,7 +408,11 @@ def _write_passing_series(
         blocked_orders = []
         if blocked_reason is not None and index == sessions - 1:
             blocked_orders = [
-                {"symbol": "000001.SZ", "action": "sell", "reason": blocked_reason}
+                {
+                    "symbol": "000001.SZ",
+                    "action": "buy" if blocked_reason == "insufficient_cash" else "sell",
+                    "reason": blocked_reason,
+                }
             ]
         paper_report = cycle_dir / "paper_report.json"
         _write_json(
