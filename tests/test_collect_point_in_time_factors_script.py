@@ -69,6 +69,26 @@ def test_collect_point_in_time_factors_resume_reuses_success_and_retries_failure
     assert len(manifest["artifacts"]) == 6
 
 
+def test_collect_point_in_time_factors_stops_at_time_budget_with_a_manifest(
+    tmp_path: Path,
+) -> None:
+    membership_path = _write_membership(tmp_path)
+    fixture_path = _write_fixture(tmp_path / "fixture.json", fail_scope=None)
+    raw_root = tmp_path / "raw-runs"
+
+    completed = _run_collector(
+        membership_path, fixture_path, raw_root, run_id="raw-1", extra=("--time-budget", "1e-9")
+    )
+
+    assert completed.returncode == 2
+    manifest = json.loads((raw_root / "raw-1/manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["scopes"]) == 6
+    assert all(
+        scope["status"] == "failed" and "time budget" in scope["error"]
+        for scope in manifest["scopes"]
+    )
+
+
 def test_collect_point_in_time_factors_appends_new_scopes_without_reusing_parent(
     tmp_path: Path,
 ) -> None:

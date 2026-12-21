@@ -20,6 +20,7 @@ from fintech_quant.data.base import normalize_daily_bar  # noqa: E402
 from fintech_quant.data.manifest_chain import load_verified_manifest_chain  # noqa: E402
 from fintech_quant.data.historical_universe import membership_symbols_for_range  # noqa: E402
 from fintech_quant.data.run_artifacts import RunArtifactStore, sha256_file  # noqa: E402
+from fintech_quant.data.time_budget import budget_deadline, within_budget  # noqa: E402
 
 
 def main() -> int:
@@ -43,6 +44,7 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--adjust", choices=("qfq", "hfq", "none"), default="qfq")
     parser.add_argument("--symbols", nargs="+", default=None)
+    parser.add_argument("--time-budget", type=float, default=None)
     args = parser.parse_args()
 
     if args.source == "fixture" and not args.fixture_input:
@@ -106,9 +108,13 @@ def main() -> int:
             continue
         pending.append(symbol)
 
+    deadline = budget_deadline(args.time_budget)
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         future_by_symbol = {
-            executor.submit(_fetch_rows, args.source, fixture, provider, symbol, start, end): symbol
+            executor.submit(
+                within_budget, deadline, _fetch_rows,
+                args.source, fixture, provider, symbol, start, end,
+            ): symbol
             for symbol in pending
         }
         for completed, future in enumerate(as_completed(future_by_symbol), start=1):

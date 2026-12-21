@@ -107,6 +107,43 @@ def test_collect_historical_prices_resumes_completed_symbols_and_retries_failure
     assert status_by_symbol == {"000001.SZ": "reused", "600000.SH": "success"}
 
 
+def test_collect_historical_prices_stops_at_time_budget_with_a_resumable_manifest(
+    tmp_path: Path,
+) -> None:
+    membership = tmp_path / "membership.csv"
+    membership.write_text("symbol\n000001.SZ\n600000.SH\n", encoding="utf-8")
+    fixture = tmp_path / "prices.json"
+    fixture.write_text(
+        json.dumps(
+            {
+                "000001.SZ": [_bar("000001.SZ", "2026-01-02", 10.0)],
+                "600000.SH": [_bar("600000.SH", "2026-01-02", 8.0)],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    spent = _run_collect(tmp_path, membership, fixture, "prices-1", time_budget="1e-9")
+
+    assert spent.returncode == 2
+    manifest = json.loads((tmp_path / "raw/prices-1/manifest.json").read_text(encoding="utf-8"))
+    assert {scope["status"] for scope in manifest["scopes"]} == {"failed"}
+    assert all("time budget" in scope["error"] for scope in manifest["scopes"])
+
+    resumed = _run_collect(
+        tmp_path,
+        membership,
+        fixture,
+        "prices-2",
+        resume_from=tmp_path / "raw/prices-1/manifest.json",
+        time_budget="600",
+    )
+
+    assert resumed.returncode == 0, resumed.stderr
+    manifest = json.loads((tmp_path / "raw/prices-2/manifest.json").read_text(encoding="utf-8"))
+    assert {scope["status"] for scope in manifest["scopes"]} == {"success"}
+
+
 def test_collect_historical_prices_refetches_empty_scopes_on_resume(tmp_path: Path) -> None:
     membership = tmp_path / "membership.csv"
     membership.write_text("symbol\n000001.SZ\n600000.SH\n", encoding="utf-8")
@@ -298,6 +335,7 @@ def _run_collect(
     end: str = "2026-01-03",
     adjust: str | None = None,
     symbols: list[str] | None = None,
+    time_budget: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     command = [
         sys.executable,
@@ -325,6 +363,8 @@ def _run_collect(
         command.extend(("--adjust", adjust))
     if symbols is not None:
         command.extend(("--symbols", *symbols))
+    if time_budget is not None:
+        command.extend(("--time-budget", time_budget))
     return subprocess.run(
         command,
         cwd=Path(__file__).resolve().parents[1],

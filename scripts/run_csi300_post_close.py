@@ -38,6 +38,9 @@ MAX_SUSPENDED_MEMBERS = 3
 # Sina dates an evening report to the day whose post-close fetch already ran, so each daily
 # statement fetch also looks back one quarter for rows the chain never held.
 STATEMENT_LOOKBACK_DAYS = 92
+# A collector stops starting scopes this long before the stage timeout so it can still write a
+# manifest; the next attempt then resumes only the unfinished scopes instead of starting over.
+COLLECTOR_TIMEOUT_MARGIN = 300
 
 
 @dataclass(frozen=True)
@@ -435,6 +438,7 @@ def _price_stage(
                 adjust,
                 "--workers",
                 str(workers),
+                *_collector_budget(config),
             ],
             timeout=config.stage_timeout,
         )
@@ -525,6 +529,7 @@ def _factor_stage(
                 "4",
                 "--statement-lookback-days",
                 str(STATEMENT_LOOKBACK_DAYS),
+                *_collector_budget(config),
             ],
             timeout=config.stage_timeout,
         )
@@ -607,6 +612,7 @@ def _action_stage(
                 str(raw_attempt.parent_manifest),
                 "--workers",
                 "4",
+                *_collector_budget(config),
             ],
             timeout=config.stage_timeout,
         )
@@ -684,6 +690,7 @@ def _backfill_new_members(
                 str(root),
                 str(attempt.parent_argument),
                 str(attempt.parent_manifest),
+                *_collector_budget(config),
                 "--symbols",
                 *symbols,
             ],
@@ -691,6 +698,10 @@ def _backfill_new_members(
         )
     load_verified_manifest_chain(attempt.manifest, expected_layer="raw")
     return attempt.manifest.resolve()
+
+
+def _collector_budget(config: PipelineConfig) -> list[str]:
+    return ["--time-budget", str(max(60, config.stage_timeout - COLLECTOR_TIMEOUT_MARGIN))]
 
 
 def _members_missing_history(

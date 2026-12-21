@@ -20,6 +20,7 @@ if str(SRC) not in sys.path:
 from fintech_quant.data.historical_universe import membership_symbols_for_range  # noqa: E402
 from fintech_quant.data.manifest_chain import load_verified_manifest_chain  # noqa: E402
 from fintech_quant.data.run_artifacts import RunArtifactStore, sha256_file  # noqa: E402
+from fintech_quant.data.time_budget import budget_deadline, within_budget  # noqa: E402
 
 
 def main() -> int:
@@ -42,6 +43,7 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--created-at", default=None)
     parser.add_argument("--symbols", nargs="+", default=None)
+    parser.add_argument("--time-budget", type=float, default=None)
     args = parser.parse_args()
 
     if args.source == "fixture" and not args.fixture_input:
@@ -85,9 +87,12 @@ def main() -> int:
     fetched = 0
     failed = 0
     executor_type = ProcessPoolExecutor if args.source != "fixture" else ThreadPoolExecutor
+    deadline = budget_deadline(args.time_budget)
     with executor_type(max_workers=args.workers) as executor:
         future_by_symbol = {
-            executor.submit(_fetch_rows, args.source, fixture, symbol, start, end): symbol
+            executor.submit(
+                within_budget, deadline, _fetch_rows, args.source, fixture, symbol, start, end
+            ): symbol
             for symbol in pending
         }
         for completed, future in enumerate(as_completed(future_by_symbol), start=1):

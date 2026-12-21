@@ -68,6 +68,24 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
+### 2026-12-22 collector time budget: a stage timeout no longer loses progress (not a strategy change)
+
+- The 2026-12-21 post-close failed all five attempts on a slow proxy. Three were killed by the
+  1800s stage timeout during the signal-price fetch, at 168, 213 and 284 of 300 stocks. A killed
+  collector writes no manifest, so each retry refetched every stock from the start.
+- The price, factor and corporate-action collectors now take `--time-budget`. The post-close
+  stages pass the stage timeout minus 300s. Once the budget is spent, a collector starts no new
+  scope, marks the rest `failed` with "collector time budget reached", and still writes its
+  manifest. The next attempt resumes only those scopes. No fetched data, threshold or strategy
+  rule changed.
+- 2026-12-21 was caught up at 01:30 on 12-22 by the hourly job, resuming from the finished price
+  runs (`valid_sessions=46`).
+- Since 2026-12-14 (41 sessions, 56+ calendar days) every audit is `FAILED` on one gate only:
+  the completed window has no positive CSI 300 excess return. At 12-21 paper -7.29% against
+  CSI 300 -4.39% (excess -2.90%), maximum drawdown 8.48%; every integrity gate passes. This is
+  the strategy result the window was built to measure, not an operational fault, and the daily
+  "audit is FAILED" notification will repeat until the epoch is closed or reviewed.
+
 ### 2026-12-12 auditor: verified insufficient cash is not an anomaly (not a strategy change)
 
 - The audit was `FAILED` from the 2026-12-01 cycle through 2026-12-10 (`valid_sessions=39`). The

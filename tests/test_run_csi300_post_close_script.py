@@ -76,6 +76,13 @@ class RunCsi300PostCloseScriptTest(unittest.TestCase):
                 )
             )
             self.assertTrue(all(timeout > 0 for _, timeout in runner.calls))
+            self.assertTrue(
+                all(
+                    0 < float(_argument(command, "--time-budget")) < timeout
+                    for command, timeout in runner.calls
+                    if Path(command[0]).name.startswith("collect_")
+                )
+            )
             paper_command = next(
                 command
                 for command, _ in runner.calls

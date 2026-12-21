@@ -198,6 +198,22 @@ with the fix is 2026-11-05; its dry run captured 766 Q3 rows and left no member 
 growth (`688981.SH` stays on the half-year report until Sina publishes its Q3). Regression tests are the two lookback tests in
 `tests/test_collect_point_in_time_factors_script.py`.
 
+## 2026-12-22 collector time budget (2026-12-21 timeouts)
+
+On 2026-12-21 the proxy was slow and flaky (calendar 503s at 09:44 and 11:46, then about 6s per
+Sina price scope). Attempts 1-3 of the 16:30 wrapper hit the 1800s stage timeout in the
+signal-price collector at 168, 213 and 284 of 300 stocks. `_raw_stage_attempt` skips a run
+directory without a manifest, so each retry started a fresh `-retry-N` run from the 12-18 parent.
+Attempt 4 completed with one failed scope (601669.SH); attempt 5 resumed it, then failed on one
+statement scope (000425.SZ).
+
+`collect_historical_prices.py`, `collect_point_in_time_factors.py` and `collect_corporate_actions.py`
+now accept `--time-budget SECONDS`. `run_csi300_post_close.py` passes `stage_timeout - 300`
+(`COLLECTOR_TIMEOUT_MARGIN`) to every collector, including the new-member backfill. A scope that
+starts after the budget fails with "collector time budget reached" without fetching. The manifest
+is still written, and the next attempt resumes only the failed scopes with `--resume-from`. The
+flag is not recorded in the manifest request, so it changes no request match or hash.
+
 ## 2026-11-18 provider stalls and late catch-up (2026-11-18..11-20)
 
 From the 2026-11-18 16:30 run the local proxy (`127.0.0.1:1082`) was degraded: tunnel 503s,
