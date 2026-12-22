@@ -82,9 +82,12 @@ system for fintech graduate-school portfolio work.
   runs (`valid_sessions=46`).
 - Since 2026-12-14 (41 sessions, 56+ calendar days) every audit is `FAILED` on one gate only:
   the completed window has no positive CSI 300 excess return. At 12-21 paper -7.29% against
-  CSI 300 -4.39% (excess -2.90%), maximum drawdown 8.48%; every integrity gate passes. This is
-  the strategy result the window was built to measure, not an operational fault, and the daily
-  "audit is FAILED" notification will repeat until the epoch is closed or reviewed.
+  CSI 300 -4.39% (excess -2.90%), maximum drawdown 8.48%. This is the strategy result the window
+  was built to measure, not an operational fault, and the daily "audit is FAILED" notification
+  will repeat until the epoch is closed.
+- The audit's `walk_forward_excess` pass is not valid: the epoch anchor references the withdrawn
+  `hfq-formal-20260713` backtest. The corrected run fails two of four segments. The draft review
+  and open decisions are in `docs/research/2026-12-22-epoch-2-review.md`; epoch 2 is not closed.
 
 ### 2026-12-12 auditor: verified insufficient cash is not an anomaly (not a strategy change)
 

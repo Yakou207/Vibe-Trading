@@ -198,6 +198,13 @@ with the fix is 2026-11-05; its dry run captured 766 Q3 rows and left no member 
 growth (`688981.SH` stays on the half-year report until Sina publishes its Q3). Regression tests are the two lookback tests in
 `tests/test_collect_point_in_time_factors_script.py`.
 
+## 2026-12-22 epoch-2 review (draft)
+
+The completed window fails the excess-return gate (-2.90% at 2026-12-21). The draft review, with the
+decisions it needs from the owner, is `docs/research/2026-12-22-epoch-2-review.md`. Epoch 2 is still
+open and the daily cycle still runs. While the audit is `FAILED` the wrapper skips the research
+refresh, so the shadow pools, v2 scores and pre-market brief stay at 2026-12-11.
+
 ## 2026-12-22 collector time budget (2026-12-21 timeouts)
 
 On 2026-12-21 the proxy was slow and flaky (calendar 503s at 09:44 and 11:46, then about 6s per
