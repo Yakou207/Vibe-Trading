@@ -502,9 +502,9 @@ Check V1 non-counting, hash completeness, account continuity, policy parity, aud
 - [ ] **Step 3: Push, fast-forward merge, and push main**
 
     git push origin codex/csi300-paper-evidence-v2
-    git -C /Users/yakou/Desktop/Vibe-Trading pull --ff-only origin main
-    git -C /Users/yakou/Desktop/Vibe-Trading merge --ff-only codex/csi300-paper-evidence-v2
-    git -C /Users/yakou/Desktop/Vibe-Trading push origin main
+    git -C ~/Desktop/Vibe-Trading pull --ff-only origin main
+    git -C ~/Desktop/Vibe-Trading merge --ff-only codex/csi300-paper-evidence-v2
+    git -C ~/Desktop/Vibe-Trading push origin main
 
 - [ ] **Step 4: Re-run Step 1 on main and verify main == origin/main**
 

@@ -103,8 +103,8 @@ def test_load_research_dataset_loads_optional_supplemental_files(self):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_dataset_phase4
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_dataset_phase4
 ```
 
 Expected: fail because `fintech_quant.research.dataset` does not exist.
@@ -127,8 +127,8 @@ Implementation notes:
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_dataset_phase4
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_dataset_phase4
 ```
 
 Commit:
@@ -222,8 +222,8 @@ def test_build_risk_input_maps_fundamental_capital_market_and_information(self):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_scoring tests.test_research_risk_builder
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_scoring tests.test_research_risk_builder
 ```
 
 Expected: fail because modules do not exist.
@@ -243,8 +243,8 @@ Implementation notes:
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_scoring tests.test_research_risk_builder
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_scoring tests.test_research_risk_builder
 ```
 
 Commit:
@@ -304,8 +304,8 @@ def test_portfolio_runner_liquidates_on_portfolio_drawdown_risk(self):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_portfolio_research_runner
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_portfolio_research_runner
 ```
 
 Expected: fail because portfolio runner does not exist.
@@ -330,8 +330,8 @@ Implementation notes:
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_portfolio_research_runner
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_portfolio_research_runner
 ```
 
 Commit:
@@ -387,8 +387,8 @@ def test_write_run_report_serializes_stable_json(self):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_run
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_run
 ```
 
 Expected: fail because `fintech_quant.research.run` does not exist.
@@ -409,8 +409,8 @@ Implementation notes:
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_run
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_run
 ```
 
 Commit:
@@ -455,8 +455,8 @@ def test_run_research_baseline_script_writes_report_from_offline_fixtures(self):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_run_research_baseline_script
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_run_research_baseline_script
 ```
 
 Expected: fail because script does not exist.
@@ -507,8 +507,8 @@ Change report should state Phase 4 adds reproducible research run reports and ke
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Commit:
@@ -525,8 +525,8 @@ git commit -m "feat: add phase four research baseline CLI"
 - [ ] Run all tests:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 - [ ] Run `git diff --check`.

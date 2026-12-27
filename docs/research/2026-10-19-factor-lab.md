@@ -120,4 +120,4 @@ Q5-Q1 uses equal-weight quintiles rebalanced every h sessions on non-overlapping
 - Hold-out numbers are the only out-of-sample evidence here; training columns were used for selection and are optimistic by construction.
 - Industry labels are the current CNInfo Shenwan history; a symbol whose first record is after a date takes its earliest label (minor classification look-ahead).
 
-JSON: `/Users/yakou/Desktop/Vibe-Trading/outputs/research/factor_lab/factor_lab.json` (gitignored). Rerun: `.venv/bin/python scripts/run_factor_lab.py`.
+JSON: `outputs/research/factor_lab/factor_lab.json` (gitignored). Rerun: `.venv/bin/python scripts/run_factor_lab.py`.

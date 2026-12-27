@@ -128,8 +128,8 @@ Implemented initial thresholds:
 Final merged `main` verification:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -182,8 +182,8 @@ These simplifications keep the first DQN benchmark transparent. They should be t
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
 ```
 
 Result:
@@ -230,8 +230,8 @@ Provider mode supports `--source auto`, `--source akshare`, or `--source tushare
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase3-data-pipeline/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase3-data-pipeline/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -285,8 +285,8 @@ DQN remains frozen in this phase. It should be compared against these run report
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase4-research-run/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -314,8 +314,8 @@ The constraints are enabled by default and can be disabled through `AShareTradin
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -355,8 +355,8 @@ The state vector combines technical features, optional fundamentals, optional ca
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -396,8 +396,8 @@ Reports with missing trade statistics are rejected instead of silently treating 
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:
@@ -439,8 +439,8 @@ Use `--source akshare_fundamental` when the daily task is only to refresh PE/PB/
 Verification added:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Result:

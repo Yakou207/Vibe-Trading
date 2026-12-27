@@ -222,10 +222,10 @@ macOS 可能弹窗询问 python3.14 访问“桌面”文件夹，需点允许�
 macOS 本地通知（`osascript`）。launchd 不继承登录 shell 的环境变量，plist 中显式设置了与手动运行相同的
 `HTTP_PROXY`/`HTTPS_PROXY`（`127.0.0.1:1082`）；代理端口变化时需同步修改 plist 并重新安装。
 
-安装（由用户手动执行；plist 中路径固定为 `/Users/yakou/Desktop/Vibe-Trading`）：
+安装（在项目根目录手动执行；命令会把 plist 模板里的 `__PROJECT__` 和 `__HOME__` 换成本机路径）：
 
 ```bash
-mkdir -p outputs/automation/csi300_post_close ~/Library/Logs/VibeTrading && cp deploy/launchd/com.vibetrading.csi300-post-close.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vibetrading.csi300-post-close.plist
+mkdir -p outputs/automation/csi300_post_close ~/Library/Logs/VibeTrading && sed "s#__PROJECT__#$PWD#; s#__HOME__#$HOME#" deploy/launchd/com.vibetrading.csi300-post-close.plist > ~/Library/LaunchAgents/com.vibetrading.csi300-post-close.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.vibetrading.csi300-post-close.plist
 ```
 
 立即手动触发一次（检查日志与通知）：
@@ -241,16 +241,19 @@ launchctl bootout gui/$(id -u)/com.vibetrading.csi300-post-close && rm ~/Library
 ```
 
 Mac 睡眠时错过的整点触发会在唤醒后补一次；关机则不会，开机后的下一个整点会补跑当天。启用前请暂停其他会运行同一入口的
-自动化（如 `/Users/yakou/.codex/automations/csi300/automation.toml`）。
+自动化（如 `~/.codex/automations/csi300/automation.toml`）。
 
 ## 工作台
 
-`scripts/serve_trading_desk.py` 提供一个只读网站，三页共用一条导航（`reports/nav.py`）：
+`scripts/serve_trading_desk.py` 提供本机网站，各页共用同一套导航和样式（`reports/page.py`、`base.css`、`base.js`）。除“我的”页保存自选和持仓外都是只读：
 
 | 页面 | 地址 | 数据 |
 | --- | --- | --- |
 | 选股（首页） | `/`，旧地址 `/picks` 仍可用 | 每日数据、影子池、现场抓取的个股行情 |
-| 因子库 | `/factors` | `outputs/research/factor_lab/factor_lab.json`，由 `scripts/run_factor_lab.py` 生成；没有时显示空状态 |
+| 我的 | `/my` | `data/personal/my_stocks.json`（不进 git）：自选、持仓和到价提醒 |
+| 因子库 | `/factors` | `outputs/research/factor_lab/factor_lab_alpha101.json`，由 `scripts/run_factor_lab.py` 生成；没有时显示空状态 |
+| 实验 | `/experiments` | `reports/experiments.json` 登记簿；`outputs/csi300_research/` 里没登记的回测自动列出 |
+| 强化学习 | `/rl` | `reports/rl_results.json`；`outputs/csi300_research/*/report.json` 里新的 DQN 结果自动加入 |
 | 模拟验证 | `/validation` | 最新完整 V2 cycle；若它正是 `epoch_closure.json` 结束的那一期，顶部显示结论 |
 
 因子库的“显著”指 Rank IC 的 t 值绝对值不小于 2，标签只描述研究结果，不用来挑因子（样本外已经看过）。

@@ -141,7 +141,7 @@ def _rl_action(trade: Mapping[str, object] | None, default_action: str, flat_act
         return default_action
     try:
         return "buy" if int(float(trade.get("position", 0))) > 0 else flat_action
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         action = str(trade.get("action", "")).strip().lower()
         if action in {"buy", "hold", "sell"}:
             return action

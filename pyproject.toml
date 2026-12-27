@@ -1,9 +1,9 @@
 [project]
 name = "fintech-quant-agent"
 version = "0.1.0"
-description = "A research-first A-share quantitative trading system with RL buy/sell/hold strategy support."
+description = "A quant workbench for China A-shares: stock picker, watchlist alerts, factor library, experiment register and paper validation."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
@@ -31,7 +31,7 @@ llm = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]

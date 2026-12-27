@@ -2,11 +2,9 @@
 
 # Vibe-Trading
 
-**A point-in-time, audit-first quantitative research desk for China A-shares (CSI 300)**
+**A quant workbench for China A-shares: pick stocks, watch your own, test ideas, and keep an honest record of what worked**
 
-Multi-factor stock selection · Martin Luk–style entry research · event NLP · Jev decision-model judgment · fail-closed paper-trading evidence
-
-![Python](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 [![CI](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml/badge.svg)](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0969da?logo=githubpages&logoColor=white)](https://yakou207.github.io/Vibe-Trading/)
@@ -19,33 +17,58 @@ Multi-factor stock selection · Martin Luk–style entry research · event NLP �
 
 </div>
 
-![Trading desk](docs/assets/desk.png)
+![Stock picker](docs/assets/picker.png)
 
-## Overview
+## Try it
 
-Vibe-Trading is a research system, not a trading bot. Every step from raw data to a daily decision
-is reproducible from immutable, hash-verified inputs and a known commit, and every gate fails closed:
-missing data, stale factors, broken hash chains or session gaps stop the pipeline rather than
-producing a report. Live brokerage is deliberately out of scope until a paper-trading evidence window
-passes fixed gates.
+Offline, with fictional sample stocks. No API key and no account:
 
-**Highlights**
+```bash
+git clone https://github.com/Yakou207/Vibe-Trading.git && cd Vibe-Trading
+pip install numpy pandas
+python scripts/serve_trading_desk.py --demo   # http://127.0.0.1:8765
+```
 
-- **Point-in-time CSI 300 universe.** Historical membership is rebuilt from an official anchor plus
-  186 adjustment pairs (439 stocks, 461 membership intervals, exactly 300 members on every checked
-  date), so backtests never use today's constituents in the past.
-- **Four-layer stock selection.** Multi-factor scoring, momentum-base entry research, rule-based
-  event NLP with financial-trend analysis, and a decision-model "Jev" judgment with soft thresholds.
-- **Realistic A-share execution.** T+1, limit-up/limit-down blocking, suspensions, board lots, CNY 5
-  minimum commission, date-specific stamp duty, slippage, FIFO dividend tax and a 2,452-event
-  corporate-action ledger; signals use hfq prices, fills use unadjusted prices at the next open.
-- **Evidence chain.** Each post-close cycle writes a schema-v2 manifest hash-linked to its parent; a
-  deterministic auditor checks account continuity, costs, NAV, drawdown and benchmark excess.
-- **Workbench.** A zero-dependency HTTP + SSE site with three pages: stock picker, factor library
-  (27 factors, training against hold-out) and paper validation. It includes agent cards, a pixel-office
-  view, a stock picker that searches any of 5,500+ A-shares on demand (CSI 300 members use the
-  point-in-time panel; others are fetched live and labelled as such), shadow pools and per-call model
-  cost tracking.
+Or open the [static demo](https://yakou207.github.io/Vibe-Trading/) in the browser. The interface is in
+Chinese and has light and dark themes.
+
+## What is in the workbench
+
+| Page | What it does |
+| --- | --- |
+| **Picker** 选股 | Search any of 5,500+ A-shares. You get a four-step entry check, support zone and reference stop, factor scores, news and filings with event tags, and an optional model opinion |
+| **My stocks** 我的 | Watchlist, holdings with profit and loss, and price alerts. Stored in one local file that git ignores |
+| **Factor library** 因子库 | 50 factors on CSI 300, 23 of them from Alpha101, each compared in training and out of sample |
+| **Experiments** 实验 | Every registered test with its question, result and lesson, including the failed and withdrawn ones |
+| **RL** 强化学习 | What the DQN did out of sample and what it must pass before it may act. It is switched off |
+| **Paper validation** 模拟验证 | The forward paper account against CSI 300, with each audit gate |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/my.png" alt="Watchlist, holdings and alerts"/></td>
+<td width="50%"><img src="docs/assets/factors.png" alt="Factor library"/></td>
+</tr>
+<tr>
+<td><img src="docs/assets/experiments.png" alt="Experiment register"/></td>
+<td><img src="docs/assets/validation.png" alt="Paper validation"/></td>
+</tr>
+</table>
+
+The picker, holdings and validation screenshots use the fictional demo data. The factor and experiment
+pages show real results.
+
+## What makes it different
+
+- **It records failures.** No strategy here has passed yet, and the workbench says so. A backtest that
+  looked great (+118%) was withdrawn after the project's own audit found it could see the future.
+- **Point-in-time data.** CSI 300 membership is rebuilt from an official anchor plus 186 adjustment
+  pairs, and fundamentals join on their public disclosure date.
+- **Realistic A-share trading.** T+1, price limits, suspensions, board lots, CNY 5 minimum commission,
+  dated stamp duty, slippage, FIFO dividend tax and a 2,452-event corporate-action ledger.
+- **It stops instead of guessing.** Missing data, stale factors, broken hash chains and session gaps
+  stop the pipeline. Every daily decision can be reproduced from hashed inputs and a known commit.
+- **Small and local.** The web server uses only the Python standard library, and pages need no build
+  step. It never connects to a broker or places orders.
 
 ## Results
 
@@ -101,21 +124,10 @@ flowchart LR
 
 | Layer | What it does | Implementation |
 | --- | --- | --- |
-| Multi-factor | 35/25/25/15 score with a 70-point / 0.8-confidence entry gate; drives the counted paper account | `research/scoring.py`, `risk/`, `backtesting/drawdown_control.py` |
+| Multi-factor | 35/25/25/15 score with a 70-point / 0.8-confidence entry gate; drove the paper account until epoch 2 closed | `research/scoring.py`, `risk/`, `backtesting/drawdown_control.py` |
 | Entry research | Momentum leader → 8-week base → strength inside the base → flush into ≥2 confluent supports and reclaim; stop at the day's low | `research/momentum_setup.py` |
 | Event NLP | Six sources per stock, clause-level negation, filing/news/Q&A weighting, 14-day half-life; annualized ROE and growth trends | `information/stock_intel.py`, `information/event_nlp.py` |
 | Jev judgment | TypeSafe Jev answers five typed questions with probabilities (DeepSeek as a chat fallback); deterministic thresholds give support / neutral / veto; every call is recorded with model, hashes and cost | `research/jev.py` |
-
-<table>
-<tr>
-<td width="62%"><img src="docs/assets/picker.png" alt="Stock picker"/></td>
-<td width="38%"><img src="docs/assets/research_jev.png" alt="Research and Jev panel"/></td>
-</tr>
-<tr>
-<td align="center">Stock picker: search, Luk checklist, confluence zone and stop, shadow pool</td>
-<td align="center">Six-source research, event NLP, financial trend and Jev verdict with cost</td>
-</tr>
-</table>
 
 ## Architecture
 
@@ -134,10 +146,12 @@ flowchart TB
         RISK --> CYC[Post-close cycle<br/>hash-linked manifest]
         CYC --> AUD[Deterministic auditor]
     end
-    subgraph Desk["Research desk"]
-        CYC --> DASH[Dashboard · SSE]
-        PROC --> PICK[Stock picker · shadow pool]
+    subgraph Desk["Workbench"]
+        CYC --> DASH[Paper validation]
+        PROC --> PICK[Picker · my stocks · shadow pool]
         PICK --> JEV[Event NLP · Jev]
+        FAC --> LAB[Factor library]
+        BT --> EXP[Experiments · RL]
     end
 ```
 
@@ -159,35 +173,24 @@ flowchart TB
 
 | Area | Tools |
 | --- | --- |
-| Language & tests | Python 3.14 standard library core, pytest, ruff |
+| Language & tests | Python 3.11+ (CI runs 3.11 and 3.14), pytest, ruff |
 | Data | AkShare (Sina, Tencent, Eastmoney, CNInfo, Tonghuashun endpoints), Tushare adapter |
 | Research | pandas / NumPy for research extras, custom point-in-time joins and manifest chain |
 | ML | PyTorch DQN and linear fitted-Q (diagnostic only), Gymnasium |
 | LLM & decisions | TypeSafe Jev via OpenRouter decisions API, DeepSeek (OpenAI-compatible), Anthropic |
-| Web | `http.server` + Server-Sent Events, Canvas pixel art, TradingView Lightweight Charts, Chart.js |
+| Web | `http.server` + Server-Sent Events, Canvas pixel art, TradingView Lightweight Charts, hand-written SVG charts |
 
-## Quick start
-
-**Try it in 10 seconds (only numpy and pandas, offline fictional A-share sample data):**
+## Full setup
 
 ```bash
-pip install numpy pandas
-python scripts/serve_trading_desk.py --demo   # http://127.0.0.1:8765: picker, factor library, paper validation
-```
-
-Or browse the read-only [Interactive Static Demo](https://yakou207.github.io/Vibe-Trading/) on GitHub Pages (built via `python scripts/build_demo_pages.py`).
-
-**Full research setup:**
-
-```bash
-python3.14 -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install pytest akshare pandas numpy matplotlib truststore
-python -m pytest -q        # code runs from src/, no package install needed
+python -m pytest -q                           # code runs from src/, no package install needed
+python scripts/serve_trading_desk.py          # the workbench on your own data
 ```
 
-```bash
-python scripts/serve_trading_desk.py          # live desk backed by local paper artifacts
-```
+The live workbench needs the daily data first; [docs/operations.md](docs/operations.md) explains how to
+collect it and how to schedule it.
 
 ```bash
 python scripts/refresh_momentum_pool.py       # shadow pool, once per closed session
@@ -211,7 +214,7 @@ src/fintech_quant/
   backtesting/   A-share costs and constraints, corporate actions, dividend tax, drawdown control
   execution/     A-share paper account, evidence chain, human execution ledger
   training/      DQN, fitted-Q and walk-forward evaluation (diagnostic)
-  reports/       dashboards, picker, PnL curve, pre-market brief
+  reports/       workbench pages, shared style, pre-market brief
 scripts/         command-line entry points
 tests/           tests across data, research, execution and reports
 docs/            operations guide, research notes, design specs
@@ -225,6 +228,7 @@ docs/            operations guide, research notes, design specs
 - [x] Cross-sectional factor lab: 27 neutralized factors, IC/quintile metrics, locked hold-out
 - [x] Scoring v2 research score: rank composite with ICIR category weights, shown in the picker and pre-market brief
 - [ ] Costed backtest of scoring v2 before it can be proposed for a future evidence epoch
+- [x] Workbench: watchlist and alerts, factor library with Alpha101, experiment register, RL page
 - [x] Epoch-2 paper validation: 50 sessions, did not pass
 - [ ] LLM-assisted extraction from full announcement and report text
 - [ ] Independent replay audit of tax lots and corporate actions
@@ -235,8 +239,10 @@ docs/            operations guide, research notes, design specs
 - [Operations guide](docs/operations.md): every command and pipeline stage
 - [Martin Luk setup on A-shares](docs/research/2026-10-17-martin-luk-momentum-setup.md): method, replay and limits
 - [Factor lab](docs/research/2026-10-19-factor-lab.md): IC, quintiles and combined signals with a locked hold-out
+- [Alpha101 factors](docs/research/2026-12-28-alpha101.md): 23 public formulas tested the same way
 - [Scoring v2](docs/research/2026-10-20-scoring-v2.md): predeclared rank composite against the counted score
 - [AI trading desk teardown](docs/research/2026-10-17-ai-trading-desk-teardown.md): design references and roadmap
+- [Contributing](CONTRIBUTING.md): setup, checks, and how to add a factor or an experiment
 - [Project contract](AGENTS.md) and [handoff](handoff.md): research rules and current operational state
 
 ## Disclaimer

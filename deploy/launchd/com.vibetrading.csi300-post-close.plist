@@ -8,6 +8,7 @@
   loaded at login fail with EX_CONFIG), so there is no WorkingDirectory and launchd's own output
   goes to ~/Library/Logs/VibeTrading. The wrapper still logs under outputs/automation/.
   launchd does not inherit the login shell, so the proxy used by manual runs is set here.
+  __PROJECT__ and __HOME__ are filled in by the install command.
   Install/uninstall: see docs/operations.md "定时自动运行（launchd）".
 -->
 <plist version="1.0">
@@ -16,8 +17,8 @@
   <string>com.vibetrading.csi300-post-close</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/yakou/Desktop/Vibe-Trading/.venv/bin/python</string>
-    <string>/Users/yakou/Desktop/Vibe-Trading/scripts/run_scheduled_csi300_post_close.py</string>
+    <string>__PROJECT__/.venv/bin/python</string>
+    <string>__PROJECT__/scripts/run_scheduled_csi300_post_close.py</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -33,8 +34,8 @@
   <key>RunAtLoad</key>
   <false/>
   <key>StandardOutPath</key>
-  <string>/Users/yakou/Library/Logs/VibeTrading/launchd.out.log</string>
+  <string>__HOME__/Library/Logs/VibeTrading/launchd.out.log</string>
   <key>StandardErrorPath</key>
-  <string>/Users/yakou/Library/Logs/VibeTrading/launchd.err.log</string>
+  <string>__HOME__/Library/Logs/VibeTrading/launchd.err.log</string>
 </dict>
 </plist>

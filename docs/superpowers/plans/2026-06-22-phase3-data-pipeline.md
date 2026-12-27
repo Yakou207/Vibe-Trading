@@ -70,8 +70,8 @@
 Run after each task:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase3-data-pipeline/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase3-data-pipeline/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Expected: all tests pass.

@@ -68,17 +68,25 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
-### 2026-12-28 workbench, first version (display only, not a strategy change)
+### 2026-12-28 workbench (display and research only, not a strategy change)
 
-- The desk service on port 8765 is now a workbench with one shared navigation: the picker is the
-  home page (`/`, with `/picks` kept), `/factors` shows the factor-lab study, and `/validation` is
-  the former trading desk with the epoch-2 verdict on top. It never writes to the paper account or
-  its evidence.
+- The desk service on port 8765 is a workbench of six pages with one shared frame
+  (`reports/page.py`, `base.css`, `base.js`): `/` picker (`/picks` kept), `/my`, `/factors`,
+  `/experiments`, `/rl` and `/validation`. Templates hold only page-specific parts; a test enforces
+  it. No page writes to the paper account or its evidence.
+- `/my` keeps the watchlist, own holdings and price alerts in `data/personal/my_stocks.json`
+  (git-ignored). Only requests from this machine can read or change it. Never commit or log it.
+- `/factors` shows 27 base factors and 23 Alpha101 factors (150 tests). The study ends at 2026-10-16
+  and its hold-out has been viewed. Data after 2026-10-16 has not been used for factor research: keep
+  it as the clean sample for the next pre-registered test, and do not rerun the study on it casually.
+- `/experiments` is the register, `reports/experiments.json`. Add a new experiment there with status
+  `planned` and a `pass_rule`, and commit it before running anything. Record failures too.
+- `/rl` explains why DQN is off. The reward gives cash a fixed 0 while holding pays costs and a
+  drawdown penalty, which probably explains the near-cash policy; this is not verified.
 - `/validation` marks an audit gate as void when its cycle references a withdrawn backtest
   (`WITHDRAWN_BACKTESTS` in `reports/desk.py`). Recorded reports are unchanged.
-- Agreed next steps, in order: watchlist, the user's own holdings and price alerts; then Alpha101
-  factors, experiments/backtests and an RL page. The factor-lab hold-out has already been viewed,
-  so factors picked from it need new data. The study's data ends at 2026-10-16.
+- The code runs on Python 3.11 or newer. CI runs lint, tests and the demo build on 3.11 and 3.14 for
+  every pull request.
 
 ### 2026-12-28 epoch 2 closed as failed; daily run is data-only
 
