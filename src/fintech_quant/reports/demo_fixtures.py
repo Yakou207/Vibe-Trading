@@ -437,7 +437,8 @@ def build_demo_workspace(root: Path) -> DemoPaths:
     }
 
     bench_path = [3920.0, 3934.0, 3918.0, 3946.0, 3962.0]
-    equity_path = [round(100000.0 * b / bench_path[0], 2) for b in bench_path]
+    # 60% invested, so the account moves less than the index and shows no made-up excess.
+    equity_path = [round(100000.0 * (1 + 0.6 * (b / bench_path[0] - 1)), 2) for b in bench_path]
     parent_sha: str | None = None
     latest_decision_path = cycle_root / DEMO_AS_OF / "decision_report.json"
 
@@ -536,9 +537,9 @@ def build_demo_workspace(root: Path) -> DemoPaths:
                 "live_trading_authorized": False,
                 "failures": [f"验证窗口未满（{idx + 1}/40 个交易日，离线演示）"],
                 "gates": {
-                    "hash_chain_integrity": {"observed": True, "passed": True, "required": True},
-                    "account_continuity": {"observed": True, "passed": True, "required": True},
-                    "drawdown_limit": {"observed": 0.0041, "passed": True, "required": 0.1},
+                    "reproducible_evidence": {"observed": True, "passed": True, "required": True},
+                    "execution_integrity": {"observed": True, "passed": True, "required": True},
+                    "maximum_drawdown": {"observed": 0.0024, "passed": True, "required": "<= 0.1"},
                     "minimum_sessions": {
                         "observed": idx + 1,
                         "passed": False,

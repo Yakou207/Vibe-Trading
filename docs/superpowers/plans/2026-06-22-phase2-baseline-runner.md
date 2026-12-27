@@ -108,8 +108,8 @@ class ResearchBacktestRunnerTest(unittest.TestCase):
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
 ```
 
 Expected: import failure because `run_scored_baseline_backtest` is not exported yet.
@@ -123,10 +123,10 @@ Create `research_runner.py` with dataclasses and `run_scored_baseline_backtest`.
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest tests.test_research_backtest_runner
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Expected: all tests pass.
@@ -166,8 +166,8 @@ Append a Phase 2 section with:
 Run:
 
 ```bash
-PYTHONPATH=/Users/yakou/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
-  /Users/yakou/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
+PYTHONPATH=~/Desktop/Vibe-Trading/.worktrees/phase2-baseline-runner/src \
+  ~/Desktop/Vibe-Trading/.venv/bin/python -m unittest discover -s tests
 ```
 
 Expected: all tests pass.

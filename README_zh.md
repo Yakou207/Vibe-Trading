@@ -2,11 +2,9 @@
 
 # Vibe-Trading
 
-**面向 A 股（沪深 300）的时点一致、可审计的量化研究交易台**
+**A 股量化工作台：选股、盯自己的股票、检验想法，并如实记录哪些有效、哪些无效**
 
-多因子选股 · Martin Luk 式入场位置研究 · 事件 NLP · Jev 决策模型判断 · 失败即停的纸面交易证据链
-
-![Python](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 [![CI](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml/badge.svg)](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0969da?logo=githubpages&logoColor=white)](https://yakou207.github.io/Vibe-Trading/)
@@ -19,26 +17,54 @@
 
 </div>
 
-![交易台](docs/assets/desk.png)
+![选股页](docs/assets/picker.png)
 
-## 项目概览
+## 先试试
 
-Vibe-Trading 是研究系统，不是自动交易机器人。从原始数据到每日决策，每一步都能用不可变、
-带哈希校验的输入和已知代码版本复现；所有门禁失败即停：数据缺失、因子过期、哈希链断裂或交易日
-缺口都会让流水线停下，而不是照常出报告。在纸面交易证据窗口通过固定门禁之前，刻意不接入实盘券商。
+离线运行，内置虚构的样例股票，不需要 API Key，也不用注册：
 
-**亮点**
+```bash
+git clone https://github.com/Yakou207/Vibe-Trading.git && cd Vibe-Trading
+pip install numpy pandas
+python scripts/serve_trading_desk.py --demo   # http://127.0.0.1:8765
+```
 
-- **时点一致的沪深 300 成分。** 以官方锚点加 186 组调整记录重建历史成分（439 只股票、
-  461 个成分区间，每个检查日恰好 300 只），回测绝不把今天的成分用到过去。
-- **四层选股。** 多因子评分、强势平台入场研究、规则化事件 NLP 与财报趋势、Jev 决策模型判断加
-  SOFT 阈值。
-- **贴近真实的 A 股执行。** T+1、涨跌停阻断、停牌、整手、5 元最低佣金、分日期印花税、滑点、
-  先进先出股息税，以及 2,452 条公司行为台账；信号用后复权价，成交用未复权价并在次日开盘执行。
-- **证据链。** 每个收盘周期写出与上一周期哈希相连的 V2 清单；确定性审计校验账户连续性、成本、
-  净值、回撤和相对基准超额。
-- **工作台。** 零第三方依赖的 HTTP + SSE 网站，含选股、因子库（27 个因子的训练期与样本外对比）和模拟验证三页：代理卡片、像素办公室、可按需搜索全部 5,500 多只 A 股的选股页（沪深 300 成分走时点数据，其余实时抓取并明确标注）、
-  Top 5 影子交易池，以及每次模型调用的费用统计。
+也可以直接在浏览器里打开[在线静态 Demo](https://yakou207.github.io/Vibe-Trading/)。支持浅色和深色。
+
+## 工作台里有什么
+
+| 页面 | 作用 |
+| --- | --- |
+| **选股** | 搜索 5,500 多只 A 股：四步入场检查、支撑区和参考止损、因子评分、带事件标签的新闻公告，还可以让模型给参考意见 |
+| **我的** | 自选、持仓盈亏和到价提醒。只存在本机一个文件里，不进 git |
+| **因子库** | 沪深 300 上的 50 个因子，其中 23 个来自 Alpha101，逐个对比训练期和样本外 |
+| **实验** | 每个登记过的实验：问了什么、结果怎样、学到什么。失败的和撤回的也在 |
+| **强化学习** | DQN 的样本外表现，以及重新启用前要满足的条件。目前关闭 |
+| **模拟验证** | 往前跑的模拟账户与沪深 300 对比，以及每一项审计门槛 |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/my.png" alt="自选、持仓和提醒"/></td>
+<td width="50%"><img src="docs/assets/factors.png" alt="因子库"/></td>
+</tr>
+<tr>
+<td><img src="docs/assets/experiments.png" alt="实验"/></td>
+<td><img src="docs/assets/validation.png" alt="模拟验证"/></td>
+</tr>
+</table>
+
+选股、持仓和模拟验证的截图用的是虚构演示数据；因子库和实验页是真实结果。
+
+## 有什么不同
+
+- **失败也记录。** 目前没有一个策略通过验证，工作台里直接写明。曾经有一次很漂亮的回测（+118%），
+  项目自己的审计发现它偷看了未来，已经撤回。
+- **数据按当时能看到的来。** 沪深 300 历史成分由官方锚点加 186 组调整记录重建，基本面按公开披露日关联。
+- **贴近真实的 A 股交易。** T+1、涨跌停、停牌、整手、5 元最低佣金、分日期印花税、滑点、先进先出股息税，
+  以及 2,452 条公司行为台账。
+- **宁可停下，不猜。** 数据缺失、因子过期、哈希链断裂或交易日缺口都会让流水线停下。每天的决策都能用
+  带哈希的输入和已知代码版本复现。
+- **小而本地。** 网页服务只用 Python 标准库，页面不需要构建。不连接券商，也不下单。
 
 ## 成果
 
@@ -88,21 +114,10 @@ flowchart LR
 
 | 层 | 作用 | 实现 |
 | --- | --- | --- |
-| 多因子 | 35/25/25/15 评分，70 分 / 0.8 置信度入场门槛；驱动计数纸面账户 | `research/scoring.py`、`risk/`、`backtesting/drawdown_control.py` |
+| 多因子 | 35/25/25/15 评分，70 分 / 0.8 置信度入场门槛；第二期模拟盘用的就是它 | `research/scoring.py`、`risk/`、`backtesting/drawdown_control.py` |
 | 入场研究 | 强势股 → 8 周整理平台 → 平台内强度 → 急跌至 ≥2 个共振支撑后收复；止损设在当日低点 | `research/momentum_setup.py` |
 | 事件 NLP | 每只股票 6 个信息源，分句否定、公告/新闻/问答分权、14 天半衰期；年化 ROE 与增长趋势 | `information/stock_intel.py`、`information/event_nlp.py` |
 | Jev 判断 | TypeSafe Jev 以概率回答 5 道类型化问题（DeepSeek 作为对话模型备选）；确定性阈值得出支持 / 中性 / 否决；每次调用记录模型、哈希与费用 | `research/jev.py` |
-
-<table>
-<tr>
-<td width="62%"><img src="docs/assets/picker.png" alt="选股页"/></td>
-<td width="38%"><img src="docs/assets/research_jev.png" alt="信息与 Jev 判断"/></td>
-</tr>
-<tr>
-<td align="center">选股页：搜索、Luk 四步检查、共振区与止损、影子交易池</td>
-<td align="center">六源信息、事件 NLP、财报趋势与带费用的 Jev 判断</td>
-</tr>
-</table>
 
 ## 系统架构
 
@@ -121,10 +136,12 @@ flowchart TB
         RISK --> CYC[收盘周期<br/>哈希相连清单]
         CYC --> AUD[确定性审计]
     end
-    subgraph Desk["研究台"]
-        CYC --> DASH[看板 · SSE]
-        PROC --> PICK[选股页 · 影子池]
+    subgraph Desk["工作台"]
+        CYC --> DASH[模拟验证]
+        PROC --> PICK[选股 · 我的 · 影子池]
         PICK --> JEV[事件 NLP · Jev]
+        FAC --> LAB[因子库]
+        BT --> EXP[实验 · 强化学习]
     end
 ```
 
@@ -143,35 +160,23 @@ flowchart TB
 
 | 领域 | 工具 |
 | --- | --- |
-| 语言与测试 | Python 3.14 标准库为核心，pytest，ruff |
+| 语言与测试 | Python 3.11+（CI 跑 3.11 和 3.14），pytest，ruff |
 | 数据 | AkShare（新浪、腾讯、东方财富、巨潮、同花顺接口），Tushare 适配器 |
 | 研究 | pandas / NumPy（研究扩展），自研时点关联与清单链 |
 | 机器学习 | PyTorch DQN 与线性拟合 Q（仅诊断），Gymnasium |
 | 大模型与决策 | TypeSafe Jev（OpenRouter decisions 接口）、DeepSeek（OpenAI 兼容）、Anthropic |
-| 前端 | `http.server` + Server-Sent Events、Canvas 像素画、TradingView Lightweight Charts、Chart.js |
+| 前端 | `http.server` + Server-Sent Events、Canvas 像素画、TradingView Lightweight Charts、手写 SVG 图表 |
 
-## 快速开始
-
-**10 秒体验（只需 numpy 和 pandas，内置合成 A 股样例数据，虚构代码，无需联网或 API Key）：**
+## 完整环境
 
 ```bash
-pip install numpy pandas
-python scripts/serve_trading_desk.py --demo   # 工作台 http://127.0.0.1:8765：选股、因子库、模拟验证
-```
-
-也可以直接打开 GitHub Pages 上的[在线静态 Demo](https://yakou207.github.io/Vibe-Trading/)（可通过 `python scripts/build_demo_pages.py` 本地导出）。
-
-**完整研究环境：**
-
-```bash
-python3.14 -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install pytest akshare pandas numpy matplotlib truststore
-python -m pytest -q        # 代码直接从 src/ 运行，无需安装成包
+python -m pytest -q                           # 代码直接从 src/ 运行，无需安装成包
+python scripts/serve_trading_desk.py          # 用自己的数据打开工作台
 ```
 
-```bash
-python scripts/serve_trading_desk.py          # 连接本地完整纸面交易产物
-```
+正式使用前要先采集每日数据，方法和定时运行见 [docs/operations.md](docs/operations.md)。
 
 ```bash
 python scripts/refresh_momentum_pool.py       # 影子交易池，每个收盘交易日刷新一次
@@ -193,7 +198,7 @@ src/fintech_quant/
   backtesting/   A 股成本与约束、公司行为、股息税、回撤控制
   execution/     A 股纸面账户、证据链、人工执行台账
   training/      DQN、拟合 Q 与滚动前推评估（诊断）
-  reports/       看板、选股页、收益曲线、盘前简报
+  reports/       工作台各页、共用样式、盘前简报
 scripts/         命令行入口
 tests/           覆盖数据、研究、执行与报告的测试
 docs/            运行手册、研究笔记、设计文档
@@ -204,6 +209,7 @@ docs/            运行手册、研究笔记、设计文档
 - [x] 时点一致的沪深 300 数据、正式回测与回撤控制
 - [x] 哈希相连的纸面证据 V2 与确定性审计
 - [x] 研究台、选股页、影子池、事件 NLP 与 Jev 判断
+- [x] 工作台：自选与提醒、含 Alpha101 的因子库、实验登记、强化学习页
 - [x] 第二期纸面验证：50 个交易日，未通过
 - [ ] 用大模型从公告与财报全文中抽取结构化信息
 - [ ] 股息税批次与公司行为的独立重放审计
@@ -213,7 +219,9 @@ docs/            运行手册、研究笔记、设计文档
 
 - [运行手册](docs/operations.md)：所有命令与流水线阶段
 - [Martin Luk 方法在 A 股的改写](docs/research/2026-10-17-martin-luk-momentum-setup.md)：方法、回放与局限
+- [Alpha101 因子](docs/research/2026-12-28-alpha101.md)：用同一套方法检验 23 个公开公式
 - [AI 交易台拆解](docs/research/2026-10-17-ai-trading-desk-teardown.md)：设计参考与路线图
+- [参与贡献](CONTRIBUTING.md)：环境、检查，以及怎么加因子和实验
 - [项目约定](AGENTS.md) 与 [交接文档](handoff.md)：研究规则与当前运营状态
 
 ## 免责声明

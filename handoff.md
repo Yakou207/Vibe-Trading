@@ -1,7 +1,7 @@
 # Vibe-Trading CSI 300 handoff
 
 Last reviewed: 2026-10-19 Asia/Shanghai
-Repository: `/Users/yakou/Desktop/Vibe-Trading`
+Repository: `~/Desktop/Vibe-Trading`
 Remote: `https://github.com/Yakou207/Vibe-Trading.git`
 Implementation branch: `main` (V2 repair merged; fresh epoch bridged on 2026-10-17)
 
@@ -128,7 +128,7 @@ official/current 300-member check
 The fixed daily command is:
 
 ```bash
-/Users/yakou/Desktop/Vibe-Trading/.venv/bin/python scripts/run_csi300_post_close.py \
+~/Desktop/Vibe-Trading/.venv/bin/python scripts/run_csi300_post_close.py \
   --as-of YYYY-MM-DD \
   --state data/paper/csi300_baseline/pipeline_state.json \
   --account data/paper/csi300_baseline/account.json \
@@ -143,7 +143,7 @@ immutable `-retry-N` run; never delete or edit prior manifests to force progress
 Independent audit command:
 
 ```bash
-/Users/yakou/Desktop/Vibe-Trading/.venv/bin/python scripts/audit_csi300_paper_validation.py \
+~/Desktop/Vibe-Trading/.venv/bin/python scripts/audit_csi300_paper_validation.py \
   --anchor data/paper/csi300_baseline/validation/anchor-20260713/anchor_manifest.json \
   --cycle-root outputs/paper_trading/csi300_baseline/cycles \
   --output outputs/paper_trading/csi300_baseline/validation_report.json
@@ -311,7 +311,7 @@ epoch would then need supersession.
 Added 2026-10-17. Missed post-close runs were the operational cause of the failed audit: as of
 2026-10-17 the canonical state is dated `2026-07-21`, and the 2026-07-21 cycle-local audit is
 `FAILED` with missing sessions `2026-07-14`, `2026-07-17` and `2026-07-20`. The Codex automation
-at `/Users/yakou/.codex/automations/csi300/automation.toml` is `PAUSED`.
+at `~/.codex/automations/csi300/automation.toml` is `PAUSED`.
 
 `scripts/run_scheduled_csi300_post_close.py` is a deterministic wrapper started by
 `deploy/launchd/com.vibetrading.csi300-post-close.plist` at minute 30 of every hour; the wrapper
@@ -626,14 +626,14 @@ Immediate work order:
 - Latest authoritative audit: `outputs/paper_trading/csi300_baseline/cycles/2026-07-15/validation_report.json`
 - Preserved 2026-07-14 factor manifest:
   `data/diagnostics/processed-factor-runs/csi300-factor-20260714/manifest.json`
-- Automation definition (Codex, paused): `/Users/yakou/.codex/automations/csi300/automation.toml`
+- Automation definition (Codex, paused): `~/.codex/automations/csi300/automation.toml`
 - Scheduled wrapper: `scripts/run_scheduled_csi300_post_close.py`
 - launchd job: `deploy/launchd/com.vibetrading.csi300-post-close.plist`
 
 ## Suggested prompt for a new conversation
 
-> Read `/Users/yakou/Desktop/Vibe-Trading/AGENTS.md` and
-> `/Users/yakou/Desktop/Vibe-Trading/handoff.md` completely. Verify clean `main` equals
+> Read `~/Desktop/Vibe-Trading/AGENTS.md` and
+> `~/Desktop/Vibe-Trading/handoff.md` completely. Verify clean `main` equals
 > `origin/main`, then inspect the canonical CSI 300 account, pipeline state, latest V2 cycle and
 > cycle-local validation report. Reproduce the documented 2026-07-14 same-date processed-factor
 > reuse bug with a regression test, then make factor reuse bind the raw-parent, trading-calendar,

@@ -296,13 +296,13 @@ Run:
 
 ```bash
 .venv/bin/python scripts/build_pnl_curve.py \
-  --baseline-report /Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/baseline/run_report.json \
-  --risk-controlled-report /Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/risk_controlled/run_report.json \
-  --benchmark /Users/yakou/Desktop/Vibe-Trading/data/diagnostics/csi300_market_state_sina_20200601_20260713.csv \
-  --output /Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json
+  --baseline-report ~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/baseline/run_report.json \
+  --risk-controlled-report ~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/risk_controlled/run_report.json \
+  --benchmark ~/Desktop/Vibe-Trading/data/diagnostics/csi300_market_state_sina_20200601_20260713.csv \
+  --output ~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json
 ```
 
-Expected: stdout equals `pnl_curve_path=/Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json`; validation confirms three series and matching final returns.
+Expected: stdout equals `pnl_curve_path=~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json`; validation confirms three series and matching final returns.
 
 - [ ] **Step 6: Regenerate the accepted local Dashboard**
 
@@ -310,10 +310,10 @@ Run:
 
 ```bash
 .venv/bin/python scripts/build_research_dashboard.py \
-  --comparison /Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/benchmark_comparison.json \
-  --paper-report /Users/yakou/Desktop/Vibe-Trading/outputs/paper_trading/csi300_baseline/report_2026-07-13.json \
-  --pnl-curve /Users/yakou/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json \
-  --output /Users/yakou/Desktop/Vibe-Trading/outputs/paper_trading/csi300_baseline/hfq_formal_dashboard.html
+  --comparison ~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/benchmark_comparison.json \
+  --paper-report ~/Desktop/Vibe-Trading/outputs/paper_trading/csi300_baseline/report_2026-07-13.json \
+  --pnl-curve ~/Desktop/Vibe-Trading/outputs/csi300_research/hfq-formal-20260713/pnl_curve.json \
+  --output ~/Desktop/Vibe-Trading/outputs/paper_trading/csi300_baseline/hfq_formal_dashboard.html
 ```
 
 Expected: output contains the chart canvas, embedded daily curve, and the accepted headline metrics without the rejected QFQ values.
