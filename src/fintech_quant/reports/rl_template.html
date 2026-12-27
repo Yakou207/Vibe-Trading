@@ -59,7 +59,7 @@ pre { margin: 0; padding: 12px 14px; overflow-x: auto; border-radius: 8px; backg
     </div>
     <section class="panel section">
       <div class="section-head"><h2>自己跑一次</h2></div>
-      <p>先装好 PyTorch（<code>pip install -e ".[rl]"</code>），再运行下面的命令。全部股票要跑比较久，可以先把 <code>--symbol ALL --episodes 5</code> 换成 <code>--symbol 600519.SH --episodes 1</code> 试跑，大约半分钟。跑完刷新页面就能看到结果。只做研究，不会影响任何买卖。</p>
+      <p>需要 PyTorch（<code>pip install torch</code>）和本机跑回测时生成的数据集。全部股票要跑比较久，可以先把 <code>--symbol ALL --episodes 5</code> 换成 <code>--symbol 600519.SH --episodes 1</code> 试跑，大约半分钟。跑完刷新页面就能看到结果。只做研究，不会影响任何买卖。</p>
       <pre>python scripts/run_dqn_walk_forward.py \
   --input outputs/csi300_research/hfq-lagfix-20261029/rl_state_dataset.jsonl \
   --symbol ALL --episodes 5 --seed 7 --batch-size 256 --train-frequency 32 \
