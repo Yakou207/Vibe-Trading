@@ -243,12 +243,26 @@ launchctl bootout gui/$(id -u)/com.vibetrading.csi300-post-close && rm ~/Library
 Mac 睡眠时错过的整点触发会在唤醒后补一次；关机则不会，开机后的下一个整点会补跑当天。启用前请暂停其他会运行同一入口的
 自动化（如 `/Users/yakou/.codex/automations/csi300/automation.toml`）。
 
-## 交易桌实时看板
+## 工作台
 
-`scripts/serve_trading_desk.py` 把最新完整 V2 cycle 渲染成“交易桌”视图：8 个桌面代理
+`scripts/serve_trading_desk.py` 提供一个只读网站，三页共用一条导航（`reports/nav.py`）：
+
+| 页面 | 地址 | 数据 |
+| --- | --- | --- |
+| 选股（首页） | `/`，旧地址 `/picks` 仍可用 | 每日数据、影子池、现场抓取的个股行情 |
+| 因子库 | `/factors` | `outputs/research/factor_lab/factor_lab.json`，由 `scripts/run_factor_lab.py` 生成；没有时显示空状态 |
+| 模拟验证 | `/validation` | 最新完整 V2 cycle；若它正是 `epoch_closure.json` 结束的那一期，顶部显示结论 |
+
+因子库的“显著”指 Rank IC 的 t 值绝对值不小于 2，标签只描述研究结果，不用来挑因子（样本外已经看过）。
+Demo 和 GitHub Pages 的因子库用 `reports/demo_factor_library.json`，是真实研究的汇总数字；重跑因子研究后，
+用 `factor_library_payload()` 重新生成它。
+
+### 模拟验证页
+
+这一页（原“交易桌”）把最新完整 V2 cycle 渲染出来：8 个桌面代理
 （CRAWLER 数据门禁、SCAN 评分、VET 风险否决、SIZE 仓位、FILLS 执行、RISK 回撤、AUDIT 审计、
 CHIEF 主管）对应已有的确定性流水线阶段，并配有像素办公室动画、过滤漏斗、审计门禁、评分拆解、
-纸面 NAV 对 CSI 300 曲线和正式回测曲线。只读：不修改账户、不下单。零第三方依赖（标准库
+纸面 NAV 对 CSI 300 曲线和正式回测曲线。引用了已撤回回测的审计项标为作废，证据文件本身不改。只读：不修改账户、不下单。零第三方依赖（标准库
 HTTP + SSE），新 cycle 落盘后自动推送到浏览器。
 
 ```bash
@@ -261,7 +275,7 @@ python scripts/serve_trading_desk.py --export outputs/trading_desk.html  # 静�
 
 ### 选股页与 Top 5 影子交易池
 
-选股页（`http://127.0.0.1:8765/picks`）是盘前分析工具，和交易桌分开：搜索任意 A 股并按“分析”后，
+选股页（`http://127.0.0.1:8765/`）是盘前分析工具，和模拟验证分开：搜索任意 A 股并按“分析”后，
 **现场抓取**这只股票的数据（每次按键都重新拉取前复权日线；交易时段或收盘后日线尚未发布时，把当天的
 1 分钟数据合成一根“盘中临时 K 线”），再给出 Martin Luk 式四步检查（强势股 → 8 周整理平台 → 平台内
 强度 → 支撑共振急跌收复）、K 线与 9/21/50 EMA、锚定在半年高低点的 AVWAP、共振区和参考止损、实时参考
@@ -390,7 +404,7 @@ python scripts/build_premarket_brief.py --auction --quotes outputs/premarket/quo
     停牌（东方财富）；披露季的财报预约日（东方财富，只在 1–4、7–8、10 月查询）。
   每个数据源都核对日期是否等于信号日；失败、超时或返回别的日期时，该项留空并标为 `partial`，不显示
   错误数字。这一步失败只发通知，不影响计入的证据。
-- 交易台在交易日早上打开 `/picks` 时，后台再抓三样东西：
+- 交易台在交易日早上打开选股页时，后台再抓三样东西：
   - 隔夜外盘：富时 A50、纳斯达克、标普 500、纳斯达克金龙、离岸人民币（新浪）；
   - 隔夜公告：页面上各标的自信号日起的公告，标题经 NLP 判为利空时列为“隔夜利空”（东方财富，逐只抓取）；
   - 09:25 竞价：页面上所有标的和沪深 300（腾讯）。

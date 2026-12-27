@@ -124,7 +124,6 @@ h2 {
 .brand { font: 800 18px/1 var(--mono); letter-spacing: .02em; }
 .brand span { color: var(--accent); }
 .nav { display: flex; gap: 6px; }
-.nav[hidden] { display: none; }
 .nav a {
   font: 600 11.5px/1 var(--mono);
   color: var(--text-secondary);
@@ -213,6 +212,11 @@ h2 {
 .pill.warn::before { content: "▲"; color: var(--warning); font-size: 8.5px; }
 .pill.bad { border-color: rgba(208, 59, 59, .42); background: var(--crit-bg); color: var(--text-primary); }
 .pill.bad::before { content: "✕"; color: var(--critical); font-size: 8.5px; }
+
+/* Closed epoch */
+.closure { margin-bottom: 14px; }
+.closure .verdict { font-size: 18px; font-weight: 700; line-height: 1.4; margin: 0 0 6px; }
+.closure p { margin: 0; max-width: 78ch; color: var(--text-secondary); font-size: 13.5px; line-height: 1.65; }
 
 /* Agent cards */
 .agents { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -393,7 +397,7 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
   <header class="panel topbar">
     <div class="topbar-main">
       <div class="brand">VIBE<span>·</span>DESK</div>
-      <nav class="nav" id="nav" hidden><a href="/" aria-current="page">交易桌</a><a href="/picks">选股</a></nav>
+      __NAV__
       <span class="sub">CSI 300 · 多因子基线 · 纸面交易</span>
       <div class="top-right">
         <div class="progress" title="有效交易日 / 要求的 40 个">
@@ -410,6 +414,8 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
       <div class="pills" id="pills"></div>
     </div>
   </header>
+
+  <section class="panel section closure" id="closure" aria-label="本期结论" hidden></section>
 
   <section class="agents" id="agents" aria-label="Desk agents"></section>
 
@@ -547,6 +553,16 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
     ].map(([c, t]) => `<span class="pill ${c}">${esc(t)}</span>`).join("") + `<span class="pill" id="conn">${LIVE ? "SSE …" : "STATIC"}</span>`;
   }
 
+  function renderClosure() {
+    const c = snap.closure;
+    $("closure").hidden = !c;
+    if (!c) return;
+    const m = c.metrics;
+    const gap = `${Math.abs(m.excess_return * 100).toFixed(2)} 个百分点`;
+    $("closure").innerHTML = `<div class="verdict">这一期验证${c.passed ? "通过" : "没有通过"}，已在 ${esc(c.closed_on)} 结束</div>
+      <p>${m.valid_sessions} 个交易日里，模拟账户 ${signed(m.paper_return)}，沪深 300 ${signed(m.benchmark_return)}，${m.excess_return < 0 ? "落后" : "领先"} ${gap}；最大回撤 ${pct(m.maximum_drawdown)}。账户停在 ${esc(c.final_as_of)}，净值 ${cny.format(c.final_equity)}，${c.open_positions} 个持仓不再变动。每日行情抓取和选股照常运行。</p>`;
+  }
+
   function renderAgents() {
     $("agents").innerHTML = ORDER.map((id) => {
       const a = snap.agents.find((x) => x.id === id);
@@ -573,8 +589,9 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
 
   function renderGates() {
     const hard = snap.gates.map((g) =>
-      `<div class="kv"><span class="${g.passed ? "pass" : "fail"}">${g.passed ? "✓" : "✕"}</span><span class="k" title="${esc(g.name)}">${esc(g.name)}</span>` +
-      `<span><span class="muted">${esc(fmtValue(g.observed))}</span> <span class="c">req ${esc(fmtValue(g.required))}</span></span></div>`).join("");
+      `<div class="kv"><span class="${g.withdrawn ? "muted" : g.passed ? "pass" : "fail"}">${g.withdrawn ? "—" : g.passed ? "✓" : "✕"}</span><span class="k" title="${esc(g.name)}">${esc(g.name)}</span>` +
+      `<span><span class="muted">${esc(fmtValue(g.observed))}</span> <span class="c">req ${esc(fmtValue(g.required))}</span></span></div>` +
+      (g.withdrawn ? `<div class="c" style="margin:0 0 4px 24px">这一项引用了已撤回的回测 ${esc(g.withdrawn)}（用到了未来数据），结果作废。</div>` : "")).join("");
     const keys = ["buy_threshold", "minimum_score_confidence", "maximum_position_weight", "drawdown_reduce", "drawdown_liquidate",
       "drawdown_validation_limit", "slippage_rate", "commission_rate", "minimum_commission", "broad_market_drop_threshold", "max_main_outflow_days"];
     const policy = snap.policy.filter((p) => keys.includes(p.name)).map((p) =>
@@ -857,7 +874,7 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
   }
 
   function renderAll(withReplay) {
-    renderHeader(); renderAgents(); renderGates(); renderCandidates(); renderFunnel(); renderCurve(); renderStrip(); renderFooter();
+    renderHeader(); renderClosure(); renderAgents(); renderGates(); renderCandidates(); renderFunnel(); renderCurve(); renderStrip(); renderFooter();
     if (withReplay) replay();
   }
 
@@ -877,7 +894,6 @@ footer { font: 10.5px var(--mono); color: var(--text-muted); margin-top: 10px; w
   requestAnimationFrame(tick);
   window.addEventListener("resize", () => active && placeBubble(active, $("bubble").textContent.replace(/^\S+\s/, "")));
 
-  if (LIVE) $("nav").hidden = false;
   if (LIVE && "EventSource" in window) {
     const source = new EventSource("/api/stream");
     source.addEventListener("snapshot", (ev) => {

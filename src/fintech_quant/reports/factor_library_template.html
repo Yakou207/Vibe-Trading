@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>因子库 · VIBE·DESK</title>
+<script>
+(function(){try{var t=localStorage.getItem("vibe_theme")||localStorage.getItem("vibe-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(_){}})();
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0e0f13;
+  --surface-1: #17181d;
+  --surface-2: #1f2027;
+  --surface-hover: #252630;
+  --border: #2c2d36;
+  --grid: #23242c;
+  --shadow: none;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #8a897f;
+  --accent: #e87ba4;
+  --accent-soft: rgba(232, 123, 164, 0.16);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --good-bg: rgba(12, 163, 12, 0.10);
+  --warn-bg: rgba(250, 178, 25, 0.11);
+  --crit-bg: rgba(208, 59, 59, 0.12);
+  --up: #e66767; --down: #199e70;
+  --floor-a: #1b1c22; --floor-b: #202129; --wall: #121318; --desk: #2b2c35; --desk-top: #383946;
+  --screen: #0a0b0e;
+  --bubble-bg: #f0efec; --bubble-fg: #0b0b0b; --bubble-accent: #b23a63;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #eceae4;
+    --surface-1: #fcfcfb;
+    --surface-2: #f3f2ee;
+    --surface-hover: #eae8e1;
+    --border: #d9d7cf;
+    --grid: #e8e6df;
+    --shadow: 0 1px 2px rgba(15, 15, 15, .04);
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7a7972;
+    --accent-soft: rgba(232, 123, 164, 0.18);
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+    --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+    --good-bg: rgba(12, 163, 12, 0.08);
+    --warn-bg: rgba(201, 133, 0, 0.10);
+    --crit-bg: rgba(208, 59, 59, 0.09);
+    --up: #d03b3b; --down: #008300;
+    --floor-a: #d8d5cc; --floor-b: #cfccc2; --wall: #bdb9ad; --desk: #8f8b80; --desk-top: #a7a397;
+    --screen: #1f2027;
+    --bubble-bg: #17181d; --bubble-fg: #f0efec; --bubble-accent: #f29ab8;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eceae4;
+  --surface-1: #fcfcfb;
+  --surface-2: #f3f2ee;
+  --surface-hover: #eae8e1;
+  --border: #d9d7cf;
+  --grid: #e8e6df;
+  --shadow: 0 1px 2px rgba(15, 15, 15, .04);
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #7a7972;
+  --accent-soft: rgba(232, 123, 164, 0.18);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --good-bg: rgba(12, 163, 12, 0.08);
+  --warn-bg: rgba(201, 133, 0, 0.10);
+  --crit-bg: rgba(208, 59, 59, 0.09);
+  --up: #d03b3b; --down: #008300;
+  --floor-a: #d8d5cc; --floor-b: #cfccc2; --wall: #bdb9ad; --desk: #8f8b80; --desk-top: #a7a397;
+  --screen: #1f2027;
+  --bubble-bg: #17181d; --bubble-fg: #f0efec; --bubble-accent: #f29ab8;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; }
+.mono, .num, table, .agent-metric, .hero .big, .clock, .progress, .funnel-row { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--text-muted); }
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+h2 {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* Topbar (aligned with /picks) */
+.topbar {
+  padding: 12px 18px;
+  margin-bottom: 14px;
+}
+.topbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+.brand { font: 800 18px/1 var(--mono); letter-spacing: .02em; }
+.brand span { color: var(--accent); }
+.nav { display: flex; gap: 6px; }
+.nav a {
+  font: 600 11.5px/1 var(--mono);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.nav a:hover { color: var(--text-primary); border-color: var(--text-muted); }
+.nav a[aria-current="page"] { color: var(--text-primary); border-color: var(--accent); background: var(--accent-soft); }
+.sub {
+  font: 11px/1 var(--mono);
+  color: var(--text-muted);
+  letter-spacing: .04em;
+}
+.top-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.theme-btn {
+  font: 600 11px/1 var(--mono);
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.theme-btn:hover { color: var(--text-primary); border-color: var(--accent); }
+
+.section { padding: 16px 18px; }
+.section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.section-head .right { margin-left: auto; font: 11px var(--mono); color: var(--text-muted); }
+.tabs { display: flex; gap: 6px; }
+.tabs button {
+  font: 600 11px var(--mono);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.tabs button:hover { color: var(--text-primary); border-color: var(--text-muted); }
+.tabs button[aria-pressed="true"] { color: var(--text-primary); border-color: var(--accent); background: var(--accent-soft); }
+/* Hairline tables (zero vertical lines) */
+table { width: 100%; border-collapse: collapse; font: 11.5px var(--mono); }
+th {
+  text-align: left;
+  font: 600 10.5px var(--mono);
+  color: var(--text-muted);
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--grid);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+td.num, th.num { text-align: right; }
+
+.lead { font-size: 15px; line-height: 1.6; margin: 0 0 14px; max-width: 78ch; }
+.lead b { font-weight: 700; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+.tile .v { font: 700 22px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.tile .l { margin-top: 6px; color: var(--text-secondary); font-size: 12px; }
+.summary { margin-bottom: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 14px; }
+.filters .tabs { flex-wrap: wrap; align-items: center; }
+.filters .label { color: var(--text-muted); font-size: 12px; margin-right: 2px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.table-scroll { overflow-x: auto; }
+th button { all: unset; cursor: pointer; }
+th button:hover, th[aria-sort] button { color: var(--text-primary); }
+th button:focus-visible, .row-btn:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+th[aria-sort="descending"] button::after { content: " ↓"; }
+th[aria-sort="ascending"] button::after { content: " ↑"; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--surface-hover); }
+tbody tr[data-active="true"] td { background: var(--accent-soft); }
+.row-btn { all: unset; cursor: pointer; font: 600 12.5px/1.35 -apple-system, "PingFang SC", sans-serif; color: var(--text-primary); }
+.fid { font: 10.5px/1.3 var(--mono); color: var(--text-muted); }
+.pair { position: relative; width: 132px; height: 16px; }
+.pair::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.pair i { position: absolute; height: 6px; border-radius: 0 3px 3px 0; min-width: 1px; }
+.pair i.neg { border-radius: 3px 0 0 3px; }
+.pair i.train { top: 1px; background: var(--s1); }
+.pair i.holdout { top: 9px; background: var(--s2); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.verdict { white-space: nowrap; padding-left: 10px; color: var(--text-secondary); font-size: 12px; font-family: -apple-system, "PingFang SC", sans-serif; }
+.verdict.confirmed { color: var(--text-primary); font-weight: 600; }
+.detail { position: sticky; top: 14px; }
+.detail h3 { margin: 0; font-size: 18px; line-height: 1.3; }
+.formula { font: 12px/1.5 var(--mono); color: var(--text-secondary); margin: 4px 0 10px; overflow-wrap: anywhere; }
+.detail p { margin: 0 0 14px; }
+.detail h4 { margin: 18px 0 8px; font-size: 12.5px; font-weight: 600; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--text-muted); font: 11px var(--mono); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--accent-soft); }
+.tip { position: absolute; pointer-events: none; background: var(--bubble-bg); color: var(--bubble-fg); font: 11.5px/1.5 var(--mono); padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -100%); z-index: 2; }
+.tip[hidden] { display: none; }
+.related button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.related button:hover { text-decoration-color: var(--accent); }
+.below { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.guide dt { font-weight: 600; margin-top: 10px; }
+.guide dt:first-child { margin-top: 0; }
+.guide dd { margin: 2px 0 0; color: var(--text-secondary); }
+.empty { padding: 48px 20px; text-align: center; color: var(--text-secondary); }
+.empty code { font-family: var(--mono); }
+@media (prefers-reduced-motion: reduce) { .nav a, .tabs button, .theme-btn { transition: none; } }
+@media (max-width: 1000px) {
+  .layout, .below { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: static; }
+  .top-right { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 10px 12px 28px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opt { display: none; }
+  .section { padding: 14px 12px; }
+  .pair { width: 60px; }
+  td, th { padding-left: 4px; padding-right: 4px; }
+  .verdict { padding-left: 2px; font-size: 11.5px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="panel topbar">
+    <div class="topbar-main">
+      <div class="brand">VIBE<span>·</span>DESK</div>
+      __NAV__
+      <div class="top-right">
+        <span class="muted" id="meta"></span>
+        <button type="button" class="theme-btn" id="theme-toggle" title="切换深色/浅色主题">☀ 浅色</button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="panel section summary">
+      <p class="lead" id="lead"></p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <div class="filters">
+      <div class="tabs" role="group" aria-label="预测周期" id="horizons"><span class="label">预测未来</span></div>
+      <div class="tabs" role="group" aria-label="因子类别" id="categories"><span class="label">类别</span></div>
+    </div>
+    <div class="layout">
+      <section class="panel section">
+        <div class="section-head">
+          <h2>因子列表</h2>
+          <div class="legend"><span style="--c: var(--s1)">训练期</span><span style="--c: var(--s2)">样本外</span></div>
+        </div>
+        <div class="table-scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+      </section>
+      <section class="panel section detail" id="detail" aria-live="polite"></section>
+    </div>
+    <div class="below">
+      <section class="panel section">
+        <div class="section-head"><h2>合成信号 · 样本外</h2></div>
+        <div class="table-scroll"><table id="combined"></table></div>
+        <p class="muted" id="combined-note"></p>
+      </section>
+      <section class="panel section">
+        <div class="section-head"><h2>怎么看</h2></div>
+        <dl class="guide" id="guide"></dl>
+      </section>
+    </div>
+  </main>
+</div>
+<script type="application/json" id="factor-data">__FACTOR_DATA__</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v, d) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
+  const pct = (v, d = 1) => `${num(v * 100, d)}%`;
+
+  /* theme: same key as the other pages */
+  const root = document.documentElement;
+  const currentTheme = () => root.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const label = () => { $("theme-toggle").textContent = currentTheme() === "dark" ? "☀ 浅色" : "☾ 深色"; };
+  label();
+  $("theme-toggle").addEventListener("click", () => {
+    root.dataset.theme = currentTheme() === "dark" ? "light" : "dark";
+    try { localStorage.setItem("vibe_theme", root.dataset.theme); } catch (_) {}
+    label();
+  });
+  addEventListener("storage", (ev) => {
+    if (ev.key === "vibe_theme" && (ev.newValue === "light" || ev.newValue === "dark")) { root.dataset.theme = ev.newValue; label(); }
+  });
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", label);
+
+  const data = JSON.parse($("factor-data").textContent);
+  if (!data) {
+    $("main").innerHTML = '<section class="panel empty">还没有因子研究结果。运行 <code>python scripts/run_factor_lab.py</code> 后刷新本页。</section>';
+    return;
+  }
+
+  const VERDICTS = {
+    confirmed: ["两段都显著", "训练期和样本外方向相同，两段都显著。"],
+    faded: ["样本外变弱", "样本外方向没变，但已不显著。"],
+    flipped: ["方向反转", "训练期显著，样本外方向反了，不能照训练期的方向用。"],
+    weak: ["训练期不显著", "训练期就没有显著的预测力，样本外的数字不能当作发现。"],
+  };
+  const RANK = { confirmed: 3, faded: 2, flipped: 1, weak: 0 };
+  const state = { h: data.primary_horizon, cat: "all", sort: "verdict", dir: -1, id: null };
+  const at = (f, sample) => f.samples[sample].horizons[state.h];
+
+  const COLUMNS = [
+    ["name", "因子", null],
+    ["ic", "Rank IC", null],
+    ["train", "训练期 t", (f) => at(f, "train").t],
+    ["holdout", "样本外 t", (f) => at(f, "holdout").t],
+    ["ls", "样本外多空", (f) => at(f, "holdout").long_short],
+    ["verdict", "结论", (f) => RANK[f.verdict[state.h]] * 100 + Math.abs(at(f, "holdout").t)],
+  ];
+
+  function rows() {
+    const key = COLUMNS.find((c) => c[0] === state.sort)[2];
+    return data.factors.filter((f) => state.cat === "all" || f.category === state.cat)
+      .sort((a, b) => state.dir * (key(a) - key(b)));
+  }
+
+  function renderSummary() {
+    const count = (v) => data.factors.filter((f) => f.verdict[state.h] === v).length;
+    const strong = data.factors.filter((f) => f.verdict[state.h] === "confirmed").sort((a, b) => Math.abs(at(b, "holdout").t) - Math.abs(at(a, "holdout").t));
+    const names = strong.map((f) => f.name).join("、");
+    $("lead").innerHTML = `预测未来 ${state.h} 个交易日时，${data.factors.length} 个因子里有 <b>${strong.length} 个</b>在训练期和样本外都显著${names ? `：${esc(names)}` : ""}。`;
+    $("tiles").innerHTML = [
+      [count("confirmed"), "两段都显著"], [count("faded"), "样本外变弱"],
+      [count("flipped"), "方向反转"], [count("weak"), "训练期不显著"],
+    ].map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+    $("meta").textContent = `数据截至 ${data.calendar.last}`;
+  }
+
+  function renderFilters() {
+    const button = (attr, value, text, on) => `<button type="button" data-${attr}="${esc(value)}" aria-pressed="${on}">${esc(text)}</button>`;
+    $("horizons").innerHTML = '<span class="label">预测未来</span>' + data.horizons.map((h) => button("h", h, `${h} 日`, h === state.h)).join("");
+    $("categories").innerHTML = '<span class="label">类别</span>' + button("cat", "all", "全部", state.cat === "all") +
+      Object.entries(data.categories).map(([k, v]) => button("cat", k, v, state.cat === k)).join("");
+  }
+
+  function pairBar(f, scale) {
+    return `<div class="pair" role="img" aria-label="训练期 ${num(at(f, "train").ic, 3)}，样本外 ${num(at(f, "holdout").ic, 3)}">` + ["train", "holdout"].map((s) => {
+      const v = at(f, s).ic, w = Math.abs(v) / scale * 50;
+      return `<i class="${s}${v < 0 ? " neg" : ""}" style="width:${w.toFixed(1)}%;${v < 0 ? "right" : "left"}:50%"></i>`;
+    }).join("") + "</div>";
+  }
+
+  function renderTable() {
+    $("thead").innerHTML = "<tr>" + COLUMNS.map(([key, text, sortable]) => {
+      const cls = ["train", "holdout", "ls"].includes(key) ? `num${key === "ls" || key === "train" ? " opt" : ""}` : "";
+      if (!sortable) return `<th class="${cls}">${text}</th>`;
+      const on = state.sort === key ? ` aria-sort="${state.dir < 0 ? "descending" : "ascending"}"` : "";
+      return `<th class="${cls}"${on}><button type="button" data-sort="${key}">${text}</button></th>`;
+    }).join("") + "</tr>";
+    const scale = Math.max(...data.factors.flatMap((f) => [Math.abs(at(f, "train").ic), Math.abs(at(f, "holdout").ic)]));
+    const list = rows();
+    if (!list.some((f) => f.id === state.id)) state.id = list[0].id;
+    $("tbody").innerHTML = list.map((f) => {
+      const v = f.verdict[state.h];
+      return `<tr data-id="${esc(f.id)}" data-active="${f.id === state.id}">
+        <td><button type="button" class="row-btn" aria-pressed="${f.id === state.id}">${esc(f.name)}</button><div class="fid">${esc(f.id)}</div></td>
+        <td>${pairBar(f, scale)}</td>
+        <td class="num opt">${num(at(f, "train").t, 2)}</td><td class="num">${num(at(f, "holdout").t, 2)}</td>
+        <td class="num opt">${pct(at(f, "holdout").long_short)}</td>
+        <td><span class="verdict ${v}">${VERDICTS[v][0]}</span></td></tr>`;
+    }).join("");
+  }
+
+  /* grouped bars (quintiles) or lines (decay), one shared y axis */
+  function chart(labels, series, { kind, fmt, name }) {
+    const W = 420, H = 170, L = 50, B = 22, T = 8;
+    const values = series.flatMap((s) => s.values).concat(0);
+    const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+    const y = (v) => T + (hi - v) / span * (H - T - B);
+    const step = (W - L) / labels.length;
+    const x = (i) => L + step * (i + 0.5);
+    const ticks = [...new Set([lo, 0, hi])].filter((v, i, all) => v === 0 || Math.abs(y(v) - y(0)) > 12);
+    let out = ticks.map((v) => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v === 0 ? "border" : "grid"})"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("");
+    out += labels.map((t, i) => `<rect class="hit" data-i="${i}" x="${L + step * i}" y="${T}" width="${step}" height="${H - T - B}"/>`).join("");
+    series.forEach((s, k) => {
+      if (kind === "bars") {
+        out += s.values.map((v, i) => {
+          const top = Math.min(y(v), y(0)), height = Math.max(1, Math.abs(y(v) - y(0)));
+          return `<rect x="${x(i) + (k ? 1 : -19)}" y="${top}" width="18" height="${height}" rx="3" fill="var(${s.color})" pointer-events="none"/>`;
+        }).join("");
+      } else {
+        out += `<polyline fill="none" stroke="var(${s.color})" stroke-width="2" stroke-linejoin="round" pointer-events="none" points="${s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>` +
+          s.values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(${s.color})" stroke="var(--surface-1)" stroke-width="2" pointer-events="none"/>`).join("");
+      }
+    });
+    out += labels.map((t, i) => `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${esc(t)}</text>`).join("");
+    const box = document.createElement("div");
+    box.className = "chart";
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}">${out}</svg><div class="tip" hidden></div>`;
+    const tip = box.querySelector(".tip");
+    box.addEventListener("pointermove", (ev) => {
+      const i = ev.target.dataset && ev.target.dataset.i;
+      if (i == null) { tip.hidden = true; return; }
+      tip.innerHTML = `${esc(labels[i])}<br>` + series.map((s) => `${esc(s.label)} ${fmt(s.values[i])}`).join("<br>");
+      tip.hidden = false;
+      const half = tip.offsetWidth / 2, wide = box.clientWidth;
+      tip.style.left = `${Math.min(Math.max(x(Number(i)) / W * wide, half), wide - half)}px`;
+      tip.style.top = `${T / H * box.clientHeight + 4}px`;
+    });
+    box.addEventListener("pointerleave", () => { tip.hidden = true; });
+    return box;
+  }
+
+  function renderDetail() {
+    const f = data.factors.find((row) => row.id === state.id);
+    const tr = at(f, "train"), ho = at(f, "holdout"), v = f.verdict[state.h];
+    const side = tr.ic >= 0 ? "数值越高，之后相对收益越好" : "数值越低，之后相对收益越好";
+    const two = (pick) => [["训练期", "train", "--s1"], ["样本外", "holdout", "--s2"]].map(([lab, s, color]) => ({ label: lab, color, values: pick(s) }));
+    const el = $("detail");
+    el.innerHTML = `<h3>${esc(f.name)}</h3><div class="formula">${esc(f.formula)}</div>
+      <p><b>${VERDICTS[v][0]}。</b>${VERDICTS[v][1]}${v === "weak" ? "" : `训练期里，${side}。`}${v === "confirmed" && ho.ic * ho.long_short < 0 ? "但样本外的五档收益没有跟着这个方向走，不能只看 Rank IC。" : ""}</p>
+      <div class="legend"><span style="--c: var(--s1)">训练期</span><span style="--c: var(--s2)">样本外</span></div>
+      <h4>五档年化收益（1 = 数值最低，5 = 最高）</h4><div id="chart-q"></div>
+      <h4>预测力随时间衰减（第 k 天的 Rank IC）</h4><div id="chart-d"></div>
+      <h4>明细（未来 ${state.h} 日）</h4>
+      <table><thead><tr><th></th><th class="num">训练期</th><th class="num">样本外</th></tr></thead><tbody style="cursor:default">
+      ${[["Rank IC", (s) => num(s.ic, 4)], ["ICIR", (s) => num(s.icir, 2)], ["t 值", (s) => num(s.t, 2)], ["IC 为正的天数", (s) => `${(s.hit_rate * 100).toFixed(0)}%`], ["5 档减 1 档（年化）", (s) => pct(s.long_short)], ["第 5 档每期换手", (s) => `${(s.turnover * 100).toFixed(0)}%`]]
+        .map(([lab, fn]) => `<tr><td>${lab}</td><td class="num">${fn(tr)}</td><td class="num">${fn(ho)}</td></tr>`).join("")}</tbody></table>
+      <h4>最相近的因子（训练期相关系数）</h4>
+      <div class="related">${f.related.map((r) => `<button type="button" data-id="${esc(r.id)}">${esc(r.name)}</button> ${num(r.corr, 2)}`).join("　")}</div>
+      <p class="muted" style="margin:14px 0 0">有数据的比例 ${(f.coverage * 100).toFixed(1)}%</p>`;
+    $("chart-q").append(chart(["1", "2", "3", "4", "5"], two((s) => at(f, s).quantiles), { kind: "bars", fmt: (x) => pct(x, 0), name: "五档年化收益" }));
+    const days = Object.keys(f.samples.train.ic_decay);
+    $("chart-d").append(chart(days, two((s) => days.map((d) => f.samples[s].ic_decay[d])), { kind: "lines", fmt: (x) => num(x, 3), name: "Rank IC 衰减" }));
+  }
+
+  function renderCombined() {
+    $("combined").innerHTML = '<thead><tr><th>方法</th><th class="num">Rank IC</th><th class="num">t 值</th><th class="num">多空年化</th><th class="num">去掉 2024 年 9–10 月</th></tr></thead><tbody style="cursor:default">' +
+      data.combined.map((c) => {
+        const all = c.samples.holdout.horizons[state.h], ex = c.samples.holdout_ex_window.horizons[state.h];
+        return `<tr><td>${esc(c.name)}</td><td class="num">${num(all.ic, 3)}</td><td class="num">${num(all.t, 2)}</td><td class="num">${pct(all.long_short)}</td><td class="num">${pct(ex.long_short)}</td></tr>`;
+      }).join("") + "</tbody>";
+    $("combined-note").textContent = "最后一列去掉 2024-09-15 至 10-31 的急涨行情再算多空收益，看结果是否只靠这一段。";
+  }
+
+  function renderGuide() {
+    $("guide").innerHTML = [
+      ["Rank IC", "当天因子排名和之后收益排名的相关系数。日频选股里绝对值到 0.03 就算有用。"],
+      ["t 值", `衡量结果是不是运气，本页以绝对值 ${data.significant_t} 为“显著”。这次一共做了 ${data.tests} 次检验，更严格的多重检验门槛是 ${data.bonferroni_t.toFixed(2)}。`],
+      ["训练期 / 样本外", `训练期到 ${data.split.train_end}，样本外从 ${data.split.holdout_start} 到 ${data.calendar.last}。样本外结果已经看过，按它挑出来的因子需要新的数据再验证。`],
+      ["范围和口径", "沪深 300 历史成分股，已去掉行业和市值影响；T 日收盘出信号，T+1 开盘成交；没有扣除手续费和滑点。这是研究结果，不构成投资建议。"],
+    ].map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("");
+  }
+
+  function render() { renderSummary(); renderFilters(); renderTable(); renderDetail(); renderCombined(); }
+
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-h],[data-cat],[data-sort],[data-id]");
+    if (!el) return;
+    if (el.dataset.h) state.h = el.dataset.h;
+    else if (el.dataset.cat) state.cat = el.dataset.cat;
+    else if (el.dataset.sort) { state.dir = state.sort === el.dataset.sort ? -state.dir : -1; state.sort = el.dataset.sort; }
+    else { state.id = el.dataset.id; if (!data.factors.some((f) => f.id === state.id && (state.cat === "all" || f.category === state.cat))) state.cat = "all"; }
+    const picked = el.dataset.id && matchMedia("(max-width: 1000px)").matches;
+    const focused = ev.target.closest("button");
+    render();
+    if (focused) { /* the clicked button was re-rendered: keep keyboard focus on it */
+      const [key, value] = Object.entries(el.dataset)[0];
+      const next = document.querySelector(`main [data-${key}="${value}"]`);
+      if (next) (next.querySelector("button") || next).focus({ preventScroll: true });
+    }
+    if (picked) $("detail").scrollIntoView({ block: "start" });
+  });
+  renderGuide();
+  render();
+})();
+</script>
+</body>
+</html>

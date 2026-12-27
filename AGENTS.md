@@ -68,6 +68,18 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
+### 2026-12-28 workbench, first version (display only, not a strategy change)
+
+- The desk service on port 8765 is now a workbench with one shared navigation: the picker is the
+  home page (`/`, with `/picks` kept), `/factors` shows the factor-lab study, and `/validation` is
+  the former trading desk with the epoch-2 verdict on top. It never writes to the paper account or
+  its evidence.
+- `/validation` marks an audit gate as void when its cycle references a withdrawn backtest
+  (`WITHDRAWN_BACKTESTS` in `reports/desk.py`). Recorded reports are unchanged.
+- Agreed next steps, in order: watchlist, the user's own holdings and price alerts; then Alpha101
+  factors, experiments/backtests and an RL page. The factor-lab hold-out has already been viewed,
+  so factors picked from it need new data. The study's data ends at 2026-10-16.
+
 ### 2026-12-28 epoch 2 closed as failed; daily run is data-only
 
 - The owner closed epoch 2. Final cycle 2026-12-25: 50 sessions, paper -7.79% against CSI 300

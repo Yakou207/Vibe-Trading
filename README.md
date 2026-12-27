@@ -41,7 +41,8 @@ passes fixed gates.
   corporate-action ledger; signals use hfq prices, fills use unadjusted prices at the next open.
 - **Evidence chain.** Each post-close cycle writes a schema-v2 manifest hash-linked to its parent; a
   deterministic auditor checks account continuity, costs, NAV, drawdown and benchmark excess.
-- **Live research desk.** A zero-dependency HTTP + SSE dashboard with agent cards, a pixel-office
+- **Workbench.** A zero-dependency HTTP + SSE site with three pages: stock picker, factor library
+  (27 factors, training against hold-out) and paper validation. It includes agent cards, a pixel-office
   view, a stock picker that searches any of 5,500+ A-shares on demand (CSI 300 members use the
   point-in-time panel; others are fetched live and labelled as such), shadow pools and per-call model
   cost tracking.
@@ -77,9 +78,10 @@ Shadow top-5 momentum pool (untuned replay on point-in-time membership, 2024-01-
 +36.0% vs CSI 300 +23.2%, but 22.3% maximum drawdown, so it stays a shadow book and never drives the
 counted strategy.
 
-> Historical results are research evidence, not proof of future profit. A fresh paper-trading
-> evidence epoch was anchored on 2026-10-16; at least 40 sessions over 56 calendar days must pass the
-> auditor before any review.
+> Historical results are research evidence, not proof of future profit. The second
+> paper-validation epoch (2026-10-19 to 12-25, 50 sessions) did not pass: the paper account returned
+> −7.79% against −6.42% for CSI 300. It was closed on 2026-12-28; see the
+> [review](docs/research/2026-12-22-epoch-2-review.md).
 
 ## Stock selection pipeline
 
@@ -170,7 +172,7 @@ flowchart TB
 
 ```bash
 pip install numpy pandas
-python scripts/serve_trading_desk.py --demo   # desk at http://127.0.0.1:8765, picker at /picks
+python scripts/serve_trading_desk.py --demo   # http://127.0.0.1:8765: picker, factor library, paper validation
 ```
 
 Or browse the read-only [Interactive Static Demo](https://yakou207.github.io/Vibe-Trading/) on GitHub Pages (built via `python scripts/build_demo_pages.py`).
@@ -223,7 +225,7 @@ docs/            operations guide, research notes, design specs
 - [x] Cross-sectional factor lab: 27 neutralized factors, IC/quintile metrics, locked hold-out
 - [x] Scoring v2 research score: rank composite with ICIR category weights, shown in the picker and pre-market brief
 - [ ] Costed backtest of scoring v2 before it can be proposed for a future evidence epoch
-- [ ] Accumulate 40 counted paper sessions over 56 calendar days
+- [x] Epoch-2 paper validation: 50 sessions, did not pass
 - [ ] LLM-assisted extraction from full announcement and report text
 - [ ] Independent replay audit of tax lots and corporate actions
 - [ ] CSI 800 generalization study

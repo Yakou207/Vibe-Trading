@@ -1,8 +1,9 @@
-"""Build a self-contained static GitHub Pages demo site (Trading Desk + Stock Picker).
+"""Build a self-contained static GitHub Pages demo site (picker, factor library, paper validation).
 
 Uses strictly fictional sample tickers (``999001.SH``..``999010.SH``) from ``demo_fixtures`` and
 only numpy and pandas (needed by the picker's scoring imports), so GitHub Actions can publish an
-interactive preview without network access or API keys.
+interactive preview without network access or API keys. The factor library is the exception: it
+shows the aggregate results of the real CSI 300 study, and its banner says so.
 """
 
 from __future__ import annotations
@@ -26,6 +27,11 @@ from fintech_quant.reports.demo_fixtures import (  # noqa: E402
     demo_research_payload,
 )
 from fintech_quant.reports.desk import build_desk_snapshot, render_desk_html  # noqa: E402
+from fintech_quant.reports.factor_library import (  # noqa: E402
+    DEMO_PAYLOAD_PATH,
+    render_factor_library_html,
+)
+from fintech_quant.reports.nav import nav_html  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     load_picker_data,
     picks_payload,
@@ -35,32 +41,27 @@ from fintech_quant.reports.picker import (  # noqa: E402
 
 PICKER_TEMPLATE = SRC / "fintech_quant" / "reports" / "picker_template.html"
 
-DEMO_BANNER_HTML = (
-    '<div style="background:#161b22;color:#c9d1d9;border-bottom:1px solid #30363d;'
-    'padding:8px 16px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;'
-    'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">'
-    '<span><strong>STATIC DEMO</strong> · 虚构数据，仅供界面演示，不构成任何投资建议 / '
-    'Fictional data for UI demo only. Not investment advice. · '
-    'Local: <code>python scripts/serve_trading_desk.py --demo</code></span>'
-    '<a href="https://github.com/Yakou207/Vibe-Trading" '
-    'style="color:#58a6ff;text-decoration:none" target="_blank" rel="noopener">'
-    'GitHub Repo ↗</a></div>'
-)
 
-DESK_NAV_OLD = (
-    '<nav class="nav" id="nav" hidden><a href="/" aria-current="page">交易桌</a>'
-    '<a href="/picks">选股</a></nav>'
+def _banner(notice: str) -> str:
+    return (
+        '<div style="background:#161b22;color:#c9d1d9;border-bottom:1px solid #30363d;'
+        'padding:8px 16px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;'
+        'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">'
+        f'<span><strong>STATIC DEMO</strong> · {notice} · '
+        'Local: <code>python scripts/serve_trading_desk.py --demo</code></span>'
+        '<a href="https://github.com/Yakou207/Vibe-Trading" '
+        'style="color:#58a6ff;text-decoration:none" target="_blank" rel="noopener">'
+        'GitHub Repo ↗</a></div>'
+    )
+
+
+DEMO_BANNER_HTML = _banner(
+    '虚构数据，仅供界面演示，不构成任何投资建议 / '
+    'Fictional data for UI demo only. Not investment advice.'
 )
-DESK_NAV_NEW = (
-    '<nav class="nav" id="nav"><a href="./index.html" aria-current="page">交易桌</a>'
-    '<a href="./picks.html">选股</a></nav>'
-)
-PICKER_NAV_OLD = (
-    '<nav class="nav"><a href="/">交易桌</a><a href="/picks" aria-current="page">选股</a></nav>'
-)
-PICKER_NAV_NEW = (
-    '<nav class="nav"><a href="./index.html">交易桌</a>'
-    '<a href="./picks.html" aria-current="page">选股</a></nav>'
+FACTOR_BANNER_HTML = _banner(
+    '沪深 300 真实因子研究结果，仅供研究，不构成任何投资建议 / '
+    'Real CSI 300 factor study. Research only, not investment advice.'
 )
 
 
@@ -125,7 +126,7 @@ def _static_fetch_shim(bundle: dict[str, object]) -> str:
 
 
 def build_demo_pages(output_dir: Path) -> list[Path]:
-    """Generate ``index.html``, ``picks.html`` and ``.nojekyll`` into ``output_dir``."""
+    """Generate the three pages and ``.nojekyll`` into ``output_dir``."""
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vibe-trading-pages-") as tmp:
         demo = build_demo_workspace(Path(tmp))
@@ -134,8 +135,9 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
             pnl_curve=demo.pnl_curve,
             quotes_status="demo",
         )
-        desk_html = render_desk_html(snapshot, live=False)
-        desk_html = _replace_required(desk_html, DESK_NAV_OLD, DESK_NAV_NEW, label="desk nav")
+        desk_html = render_desk_html(
+            snapshot, live=False, nav=nav_html("/validation", static=True)
+        )
         desk_html = _replace_required(
             desk_html, "<body>", f"<body>\n{DEMO_BANNER_HTML}", label="desk body"
         )
@@ -168,7 +170,7 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
             "__PICKER_TITLE__", html.escape(f"选股 Demo · {picker_data.as_of}")
         )
         picker_html = _replace_required(
-            picker_html, PICKER_NAV_OLD, PICKER_NAV_NEW, label="picker nav"
+            picker_html, "__NAV__", nav_html("/", static=True), label="picker nav"
         )
         picker_html = _replace_required(
             picker_html, "<body>", f"<body>\n{DEMO_BANNER_HTML}", label="picker body"
@@ -177,13 +179,27 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
             picker_html, "</head>", f"{_static_fetch_shim(bundle)}\n</head>", label="picker head"
         )
 
-    index_path = output_dir / "index.html"
-    picks_path = output_dir / "picks.html"
-    nojekyll_path = output_dir / ".nojekyll"
-    index_path.write_text(desk_html, encoding="utf-8")
-    picks_path.write_text(picker_html, encoding="utf-8")
-    nojekyll_path.write_text("", encoding="utf-8")
-    return [index_path, picks_path, nojekyll_path]
+    factors_html = _replace_required(
+        render_factor_library_html(
+            json.loads(DEMO_PAYLOAD_PATH.read_text(encoding="utf-8")),
+            nav=nav_html("/factors", static=True),
+        ),
+        "<body>",
+        f"<body>\n{FACTOR_BANNER_HTML}",
+        label="factor library body",
+    )
+
+    written = []
+    for name, text in (
+        ("index.html", picker_html),
+        ("factors.html", factors_html),
+        ("validation.html", desk_html),
+        (".nojekyll", ""),
+    ):
+        path = output_dir / name
+        path.write_text(text, encoding="utf-8")
+        written.append(path)
+    return written
 
 
 def main() -> int:

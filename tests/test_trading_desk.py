@@ -102,6 +102,49 @@ def test_live_quotes_mark_positions_and_targets(tmp_path: Path) -> None:
     assert "600009.SH" in watched_symbols(snapshot)
 
 
+def test_closed_epoch_is_shown_only_for_the_cycle_it_closed(tmp_path: Path) -> None:
+    cycles = _write_cycles(tmp_path)
+    manifest = cycles / "2026-07-16" / "cycle_manifest.json"
+    record = {
+        "closed_at": "2026-07-17T01:58:14+08:00",
+        "audit_status": "FAILED",
+        "cycle_manifest": {"sha256": hashlib.sha256(manifest.read_bytes()).hexdigest()},
+        "final_as_of": "2026-07-16",
+        "final_equity": 98000.0,
+        "open_positions": 1,
+        "metrics": {"excess_return": -0.04},
+    }
+    closure = tmp_path / "epoch_closure.json"
+    _write_json(closure, record)
+
+    shown = build_desk_snapshot(cycles, epoch_closure=closure)["closure"]
+    assert shown["closed_on"] == "2026-07-17"
+    assert shown["passed"] is False
+    assert shown["metrics"] == {"excess_return": -0.04}
+
+    _write_json(closure, {**record, "cycle_manifest": {"sha256": "a later epoch"}})
+    assert build_desk_snapshot(cycles, epoch_closure=closure)["closure"] is None
+    assert build_desk_snapshot(cycles)["closure"] is None
+
+
+def test_gate_that_read_a_withdrawn_backtest_is_marked(tmp_path: Path) -> None:
+    cycles = _write_cycles(tmp_path)
+    cycle = cycles / "2026-07-16"
+    for name, change in (
+        ("cycle_manifest.json", {"inputs": {"comparison": {"path": "x/hfq-formal-20260713/c.json"}}}),
+        ("validation_report.json", {"gates": {
+            "walk_forward_excess": {"observed": [0.2], "passed": True, "required": "> 0"},
+            "minimum_sessions": {"observed": 50, "passed": True, "required": 40},
+        }}),
+    ):
+        path = cycle / name
+        _write_json(path, {**json.loads(path.read_text(encoding="utf-8")), **change})
+
+    gates = {gate["name"]: gate["withdrawn"] for gate in build_desk_snapshot(cycles)["gates"]}
+
+    assert gates == {"walk_forward_excess": "hfq-formal-20260713", "minimum_sessions": None}
+
+
 def test_rendered_html_escapes_embedded_snapshot(tmp_path: Path) -> None:
     cycles = _write_cycles(tmp_path, name="</script><b>x")
     html_text = render_desk_html(build_desk_snapshot(cycles), live=False)

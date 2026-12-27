@@ -24,6 +24,8 @@ REQUIRED_CALENDAR_DAYS = 56
 CANDIDATE_LIMIT = 12
 TEMPLATE_PATH = Path(__file__).with_name("desk_template.html")
 COMPONENT_ORDER = ("fundamental", "technical", "capital_flow", "sentiment")
+# Backtests withdrawn after publication; an audit gate that read one is not evidence.
+WITHDRAWN_BACKTESTS = ("hfq-formal-20260713",)
 CYCLE_FILES = ("cycle_manifest.json", "decision_report.json", "paper_report.json")
 
 
@@ -31,6 +33,7 @@ def build_desk_snapshot(
     cycle_root: Path,
     *,
     pnl_curve: Path | None = None,
+    epoch_closure: Path | None = None,
     quotes: Sequence[Mapping[str, object]] | None = None,
     quotes_status: str | None = None,
     now: datetime | None = None,
@@ -55,7 +58,7 @@ def build_desk_snapshot(
     candidates = _candidates(decision, policy, targets, names, quote_map)
     positions = _positions(account, names, quote_map)
     timeline = _timeline(cycle_root, validation, benchmark, as_of)
-    gates = _gates(validation)
+    gates = _gates(validation, manifest)
     header = _header(manifest, validation, account, nav, positions)
     drawdown = _drawdown(account, nav, policy)
     agents = _agents(
@@ -82,6 +85,7 @@ def build_desk_snapshot(
             "parent_sha256": _mapping(manifest.get("evidence_parent")).get("sha256"),
         },
         "header": header,
+        "closure": _closure(epoch_closure, cycle_dir / "cycle_manifest.json"),
         "agents": agents,
         "events": [event for agent in agents for event in agent["log"]],
         "funnel": funnel,
@@ -143,13 +147,14 @@ def watched_symbols(snapshot: Mapping[str, object]) -> list[str]:
     return sorted(symbols)
 
 
-def render_desk_html(snapshot: Mapping[str, object], *, live: bool) -> str:
+def render_desk_html(snapshot: Mapping[str, object], *, live: bool, nav: str = "") -> str:
     payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).replace(
         "<", "\\u003c"
     )
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
     return (
-        template.replace("__DESK_SNAPSHOT__", payload)
+        template.replace("__NAV__", nav)
+        .replace("__DESK_SNAPSHOT__", payload)
         .replace("__DESK_LIVE__", "true" if live else "false")
         .replace("__DESK_TITLE__", html.escape(f"CSI 300 Desk · {snapshot['as_of']}"))
     )
@@ -338,13 +343,34 @@ def _timeline(
     return rows
 
 
-def _gates(validation: Mapping[str, object]) -> list[dict[str, object]]:
+def _closure(path: Path | None, cycle_manifest: Path) -> dict[str, object] | None:
+    """The owner's closing record, shown only while the displayed cycle is the one it closed."""
+    if path is None or not path.exists():
+        return None
+    closure = _load_json(path)
+    if _mapping(closure["cycle_manifest"])["sha256"] != sha256_file(cycle_manifest):
+        return None
+    return {
+        "closed_on": str(closure["closed_at"])[:10],
+        "passed": closure["audit_status"] != "FAILED",
+        **{key: closure[key] for key in ("final_as_of", "final_equity", "open_positions", "metrics")},
+    }
+
+
+def _gates(
+    validation: Mapping[str, object], manifest: Mapping[str, object]
+) -> list[dict[str, object]]:
+    comparison = str(
+        _mapping(_mapping(manifest.get("inputs")).get("comparison")).get("path") or ""
+    )
+    withdrawn = next((run for run in WITHDRAWN_BACKTESTS if run in comparison), None)
     return [
         {
             "name": name,
             "observed": gate.get("observed"),
             "required": gate.get("required"),
             "passed": bool(gate.get("passed")),
+            "withdrawn": withdrawn if name == "walk_forward_excess" else None,
         }
         for name, gate in sorted(_mapping(validation.get("gates")).items())
     ]

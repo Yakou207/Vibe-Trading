@@ -2,7 +2,7 @@
 
 This document defines the JSON data contract consumed by **two surfaces**:
 
-1. **`GET /api/premarket-context`** (served by `scripts/serve_trading_desk.py` and embedded in static `picks.html`) — powers the collapsible Pre-Market Pulse & Pitfall Radar panel, inline pool badges (TOP 5 & Shadow Pool v2), and active stock-card auction/pitfall callouts directly inside **`/picks`** (maintaining the clean 2-page `交易桌 /` + `选股 /picks` architecture).
+1. **`GET /api/premarket-context`** (served by `scripts/serve_trading_desk.py` and embedded in static `index.html`) — powers the collapsible Pre-Market Pulse & Pitfall Radar panel, inline pool badges (TOP 5 & Shadow Pool v2), and active stock-card auction/pitfall callouts directly inside **`/picks`** (maintaining the clean 2-page `交易桌 /` + `选股 /picks` architecture).
 2. **Standalone Paper-Trade Brief CLI (`scripts/build_premarket_brief.py`)** — writes `outputs/premarket/<date>/brief.json`, `auction.json`, `brief.html`, and `brief_auction.html` using `src/fintech_quant/reports/premarket_template.html`.
 
 All new fields introduced in PR #2 are **strictly optional** and **100% backwards-compatible** with existing `brief.json` and `auction.json` files (`schema_version = 1`). When an optional block is omitted or no pre-market file exists yet, `/api/premarket-context` returns a graceful unavailable payload and `/picks` renders a quiet single-line placeholder instead of erroring.

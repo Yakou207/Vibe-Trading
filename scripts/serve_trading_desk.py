@@ -42,7 +42,13 @@ from fintech_quant.reports.desk import (  # noqa: E402
     render_desk_html,
     watched_symbols,
 )
+from fintech_quant.reports.factor_library import (  # noqa: E402
+    DEMO_PAYLOAD_PATH,
+    factor_library_payload,
+    render_factor_library_html,
+)
 from fintech_quant.reports.live_stock import LiveContext, intraday_payload  # noqa: E402
+from fintech_quant.reports.nav import nav_html  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     PickerData,
     events_llm_payload,
@@ -94,7 +100,7 @@ class DeskState:
         self.prune_cache()
 
     def refresh(self, *, force: bool = False) -> bool:
-        extra = [self.args.quotes] if self.args.quotes else []
+        extra = [path for path in (self.args.quotes, self.args.epoch_closure) if path]
         fingerprint = cycle_fingerprint(self.args.cycle_root, extra)
         quotes_changed = self._refresh_quotes()
         if not force and not quotes_changed and fingerprint == self.fingerprint:
@@ -102,6 +108,7 @@ class DeskState:
         snapshot = build_desk_snapshot(
             self.args.cycle_root,
             pnl_curve=self.args.pnl_curve,
+            epoch_closure=self.args.epoch_closure,
             quotes=self.quotes,
             quotes_status=self.quotes_status,
         )
@@ -188,6 +195,11 @@ class DeskState:
     def scoring_v2_state(self) -> dict[str, object] | None:
         path = self.args.scoring_v2
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def factor_library(self) -> dict[str, object] | None:
+        if self.demo:
+            return json.loads(DEMO_PAYLOAD_PATH.read_text(encoding="utf-8"))
+        return factor_library_payload(self.args.factor_lab)
 
     def premarket_context(
         self, *, refresh: bool = False, wait: bool = False, phase: str | None = None
@@ -405,20 +417,25 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
     class DeskHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
-            if path == "/":
+            if path == "/validation":
                 with state.lock:
-                    body = render_desk_html(state.snapshot, live=True).encode("utf-8")
-                self._send(body, "text/html; charset=utf-8")
+                    body = render_desk_html(state.snapshot, live=True, nav=nav_html(path))
+                self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/factors":
+                body = render_factor_library_html(state.factor_library(), nav=nav_html(path))
+                self._send(body.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/api/snapshot":
                 with state.lock:
                     body = json.dumps(state.snapshot, ensure_ascii=False).encode("utf-8")
                 self._send(body, "application/json; charset=utf-8")
             elif path == "/api/stream":
                 self._stream()
-            elif path == "/picks":
+            elif path in ("/", "/picks"):  # /picks: the picker's address before the workbench
                 as_of = state.picker().as_of
-                body = PICKER_TEMPLATE.read_text(encoding="utf-8").replace(
-                    "__PICKER_TITLE__", f"选股 · CSI 300 · {as_of}"
+                body = (
+                    PICKER_TEMPLATE.read_text(encoding="utf-8")
+                    .replace("__PICKER_TITLE__", f"选股 · CSI 300 · {as_of}")
+                    .replace("__NAV__", nav_html("/"))
                 )
                 self._send(body.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/api/premarket-context":
@@ -585,7 +602,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Defaults are anchored at the project root, so the desk finds the canonical artifacts
     whatever directory it is started from."""
     parser = argparse.ArgumentParser(
-        description="Serve the read-only CSI 300 trading-desk dashboard."
+        description="Serve the read-only workbench: picker, factor library, paper validation."
     )
     parser.add_argument(
         "--cycle-root", type=Path, default=ROOT / "outputs/paper_trading/csi300_baseline/cycles"
@@ -594,6 +611,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--pnl-curve",
         type=Path,
         default=ROOT / "outputs/csi300_research/hfq-lagfix-20261029/pnl_curve.json",
+    )
+    parser.add_argument(
+        "--epoch-closure",
+        type=Path,
+        default=ROOT / "data/paper/csi300_baseline/epoch_closure.json",
+        help="Closing record of the paper epoch, shown on /validation.",
+    )
+    parser.add_argument(
+        "--factor-lab",
+        type=Path,
+        default=ROOT / "outputs/research/factor_lab/factor_lab.json",
+        help="Factor study shown on /factors (written by run_factor_lab.py).",
     )
     parser.add_argument("--state", type=Path, default=_default_state())
     parser.add_argument("--pool-root", type=Path, default=ROOT / "outputs/momentum_pool")
@@ -637,6 +666,7 @@ def _apply_demo_paths(args: argparse.Namespace, demo_root: Path) -> None:
     args._demo_paths = demo
     args.cycle_root = demo.cycle_root
     args.pnl_curve = demo.pnl_curve
+    args.epoch_closure = None
     args.state = demo.state
     args.pool_root = demo.pool_root
     args.pool_v2_root = demo.pool_v2_root
@@ -665,6 +695,7 @@ def main() -> int:
             snapshot = build_desk_snapshot(
                 args.cycle_root,
                 pnl_curve=args.pnl_curve,
+                epoch_closure=args.epoch_closure,
                 quotes=(
                     load_quotes_csv(args.quotes)
                     if args.quotes and args.quotes.exists()
@@ -684,8 +715,8 @@ def main() -> int:
         server.daemon_threads = True
         mode_tag = " [DEMO]" if args.demo else ""
         print(
-            f"trading desk on http://{args.host}:{args.port} "
-            f"(picker at /picks) as_of={state.snapshot.get('as_of')}{mode_tag}",
+            f"workbench on http://{args.host}:{args.port} "
+            f"(/ picker, /factors, /validation) as_of={state.snapshot.get('as_of')}{mode_tag}",
             flush=True,
         )
         try:
