@@ -43,6 +43,10 @@ from fintech_quant.reports.desk import (  # noqa: E402
     render_desk_html,
     watched_symbols,
 )
+from fintech_quant.reports.experiments import (  # noqa: E402
+    experiments_payload,
+    render_experiments_html,
+)
 from fintech_quant.reports.factor_library import (  # noqa: E402
     DEMO_PAYLOAD_PATH,
     factor_library_payload,
@@ -473,6 +477,10 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
             elif path == "/factors":
                 body = render_factor_library_html(state.factor_library(), nav=nav_html(path))
                 self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/experiments":
+                runs = None if state.demo else state.args.runs_root
+                body = render_experiments_html(experiments_payload(runs), nav=nav_html(path))
+                self._send(body.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/my":
                 body = render_my_stocks_html(None, nav=nav_html(path), live=True)
                 self._send(body.encode("utf-8"), "text/html; charset=utf-8")
@@ -696,7 +704,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Defaults are anchored at the project root, so the desk finds the canonical artifacts
     whatever directory it is started from."""
     parser = argparse.ArgumentParser(
-        description="Serve the workbench: picker, own stocks, factor library, paper validation."
+        description="Serve the workbench: picker, own stocks, factor library, experiments, paper validation."
     )
     parser.add_argument(
         "--cycle-root", type=Path, default=ROOT / "outputs/paper_trading/csi300_baseline/cycles"
@@ -717,6 +725,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=ROOT / "outputs/research/factor_lab/factor_lab_alpha101.json",
         help="Factor study shown on /factors (written by run_factor_lab.py).",
+    )
+    parser.add_argument(
+        "--runs-root",
+        type=Path,
+        default=ROOT / "outputs/csi300_research",
+        help="Backtest runs; /experiments lists the ones missing from the register.",
     )
     parser.add_argument("--state", type=Path, default=_default_state())
     parser.add_argument("--pool-root", type=Path, default=ROOT / "outputs/momentum_pool")
@@ -818,7 +832,7 @@ def main() -> int:
         mode_tag = " [DEMO]" if args.demo else ""
         print(
             f"workbench on http://{args.host}:{args.port} "
-            f"(/ picker, /my, /factors, /validation) as_of={state.snapshot.get('as_of')}{mode_tag}",
+            f"(/ picker, /my, /factors, /experiments, /validation) as_of={state.snapshot.get('as_of')}{mode_tag}",
             flush=True,
         )
         try:

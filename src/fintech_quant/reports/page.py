@@ -17,6 +17,7 @@ PAGES = (
     ("/", "./index.html", "选股"),
     ("/my", "./my.html", "我的"),
     ("/factors", "./factors.html", "因子库"),
+    ("/experiments", "./experiments.html", "实验"),
     ("/validation", "./validation.html", "模拟验证"),
 )
 

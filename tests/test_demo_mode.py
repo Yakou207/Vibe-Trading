@@ -133,11 +133,12 @@ def test_demo_workspace_passes_hash_verified_desk_and_picker_loaders(tmp_path: P
 def test_build_demo_pages_writes_self_contained_static_site(tmp_path: Path) -> None:
     written = build_demo_pages(tmp_path)
     names = {path.name for path in written}
-    assert names == {"index.html", "my.html", "factors.html", "validation.html", ".nojekyll"}
+    assert names == {"index.html", "my.html", "factors.html", "experiments.html", "validation.html", ".nojekyll"}
 
     desk_html = (tmp_path / "validation.html").read_text(encoding="utf-8")
     picks_html = (tmp_path / "index.html").read_text(encoding="utf-8")
     factors_html = (tmp_path / "factors.html").read_text(encoding="utf-8")
+    experiments_html = (tmp_path / "experiments.html").read_text(encoding="utf-8")
     my_html = (tmp_path / "my.html").read_text(encoding="utf-8")
     assert "虚构数据，仅供界面演示，不构成任何投资建议" in my_html
     assert "const LIVE = false;" in my_html
@@ -153,16 +154,19 @@ def test_build_demo_pages_writes_self_contained_static_site(tmp_path: Path) -> N
         (picks_html, "index"),
         (my_html, "my"),
         (factors_html, "factors"),
+        (experiments_html, "experiments"),
         (desk_html, "validation"),
     ):
         assert not re.search(r"__[A-Z_]+__", page)
         assert f'href="./{current}.html" aria-current="page"' in page
         assert page.count('.html" aria-current="page"') == 1
-        assert all(f"./{name}.html" in page for name in ("index", "my", "factors", "validation"))
+        assert all(f"./{name}.html" in page for name in ("index", "my", "factors", "experiments", "validation"))
     # the factor study is real, so its page must not claim to be fictional
     assert "沪深 300 真实因子研究结果" in factors_html
-    assert "虚构数据" not in factors_html
-    assert "/Users/" not in factors_html
+    assert "本项目真实做过的实验" in experiments_html
+    for real in (factors_html, experiments_html):
+        assert "虚构数据" not in real
+        assert "/Users/" not in real
     assert "./premarket.html" not in desk_html
     assert "./premarket.html" not in picks_html
 
@@ -190,6 +194,7 @@ def test_serve_trading_desk_demo_mode_serves_all_endpoints_offline() -> None:
 
         assert "模拟验证 · " in _get(f"http://127.0.0.1:{port}/validation")
         assert "<title>选股 · " in _get(f"http://127.0.0.1:{port}/")
+        assert "backtest-corrected" in _get(f"http://127.0.0.1:{port}/experiments")
         assert '"id":"vol_60d"' in _get(f"http://127.0.0.1:{port}/factors")
         assert len(json.loads(_get(f"http://127.0.0.1:{port}/api/my"))["stocks"]) == 5
         picks_html = _get(f"http://127.0.0.1:{port}/picks")

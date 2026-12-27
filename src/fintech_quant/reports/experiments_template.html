@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+__HEAD__
+<style>
+.summary .tiles { margin-top: 14px; }
+.filters { margin-bottom: 14px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+.list { padding: 6px; margin-bottom: 14px; }
+.item { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 14px; border-radius: 8px; cursor: pointer; }
+.item:hover { background: var(--surface-hover); }
+.item[aria-pressed="true"] { background: var(--accent-soft); }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.item .t { font-weight: 600; }
+.item .d { font-size: 12px; color: var(--text-muted); }
+.item .badge { grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.detail h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.35; }
+.detail h4 { margin: 20px 0 6px; font-size: 13px; font-weight: 600; }
+.detail p { margin: 0; line-height: 1.7; }
+.detail .tiles { margin-top: 14px; }
+.detail .note { margin-top: 14px; }
+.detail .tile .v { font-size: 17px; }
+.detail .legend { margin-bottom: 6px; }
+ol { margin: 0; padding-left: 20px; line-height: 1.8; }
+code { font: 12.5px var(--mono); }
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  __HEADER__
+  <main>
+    <section class="panel section summary">
+      <p class="lead" id="lead"></p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <div class="tabs filters" id="kinds" role="group" aria-label="类别"></div>
+    <div class="layout">
+      <section class="panel list" id="list" aria-label="实验列表"></section>
+      <section class="panel section detail" id="detail" aria-live="polite"></section>
+    </div>
+    <section class="panel section">
+      <div class="section-head"><h2>怎么登记一个新实验</h2></div>
+      <ol>
+        <li>先在 <code>src/fintech_quant/reports/experiments.json</code> 里加一条，状态写 <code>planned</code>，写清楚要回答的问题和怎样算通过（<code>pass_rule</code>）。</li>
+        <li>提交到 git。提交时间就是证据，证明标准是看到结果之前定的。</li>
+        <li>跑实验，不改标准。结果不管好坏都填回来，状态改成通过或未通过。</li>
+      </ol>
+      <p class="note">试得越多，越容易碰巧撞上好看的结果，所以失败的也要留在这里。没有登记过的回测会自动出现在列表里，标成“未登记”。</p>
+    </section>
+  </main>
+</div>
+<script type="application/json" id="experiment-data">__EXPERIMENT_DATA__</script>
+<script>
+__BASE_JS__
+</script>
+<script>
+(() => {
+  "use strict";
+  const { $, esc } = VD;
+  const data = JSON.parse($("experiment-data").textContent);
+  const all = data.experiments;
+  const TONE = { passed: "ok", failed: "bad", withdrawn: "warn" };
+  let kind = "all";
+  let id = all.length ? all[0].id : null;
+
+  const label = (e) => e.unregistered ? "未登记" : data.statuses[e.status];
+  const badge = (e) => `<span class="badge ${TONE[e.status] || ""}">${label(e)}</span>`;
+  const count = (s) => all.filter((e) => e.status === s).length;
+
+  function renderSummary() {
+    const done = all.filter((e) => e.status !== "planned").length;
+    $("lead").textContent = `登记了 ${done} 个做完的实验，${count("passed") ? `${count("passed")} 个通过` : "还没有一个通过"}。每个实验问了什么、结果怎样、学到什么，都留在这里。`;
+    $("tiles").innerHTML = Object.entries(data.statuses).filter(([k]) => k !== "planned" || count(k))
+      .map(([k, l]) => `<div class="tile"><div class="l">${l}</div><div class="v">${count(k)}</div></div>`).join("") +
+      `<div class="tile"><div class="l">事先登记过标准</div><div class="v">${all.filter((e) => e.preregistered).length}</div></div>`;
+    $("meta").textContent = all.length ? `最近一次 ${all[0].date}` : "";
+  }
+
+  function render() {
+    const shown = all.filter((e) => kind === "all" || e.kind === kind);
+    if (!shown.some((e) => e.id === id)) id = shown.length ? shown[0].id : null;
+    $("kinds").innerHTML = [["all", "全部"], ...Object.entries(data.kinds)].map(([k, l]) =>
+      `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${l}</button>`).join("");
+    $("list").innerHTML = shown.map((e) =>
+      `<button type="button" class="item" data-id="${esc(e.id)}" aria-pressed="${e.id === id}"><span class="t">${esc(e.title)}</span><span class="d">${esc(e.date)} · ${data.kinds[e.kind]}</span>${badge(e)}</button>`).join("") || '<div class="empty">这一类还没有实验</div>';
+    renderDetail(shown.find((e) => e.id === id));
+  }
+
+  function renderDetail(e) {
+    if (!e) { $("detail").innerHTML = '<div class="empty">没有可显示的实验</div>'; return; }
+    const part = (title, text) => text ? `<h4>${title}</h4><p>${esc(text)}</p>` : "";
+    $("detail").innerHTML = `<h3>${esc(e.title)}</h3>
+      <div>${badge(e)} <span class="muted">${esc(e.date)} · ${e.preregistered ? "标准在看到结果之前就定好了" : "没有事先登记标准"}</span></div>
+      ${e.metrics && e.metrics.length ? `<div class="tiles">${e.metrics.map(([l, v]) => `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>` : ""}
+      ${part("想回答的问题", e.question)}${part("怎样算通过", e.pass_rule)}${part("结果", e.result)}${part("学到什么", e.lesson)}
+      ${e.curve ? `<h4>净值曲线${e.status === "withdrawn" ? "（已作废，只作留档）" : ""}</h4><div class="legend"><span style="--c: var(--s1)">有风控</span><span style="--c: var(--s2)">无风控</span><span style="--c: var(--s3)">沪深 300（不含分红）</span></div><div id="curve"></div>` : ""}
+      ${e.doc ? `<p class="note">完整记录：<a href="https://github.com/Yakou207/Vibe-Trading/blob/main/${esc(e.doc)}" target="_blank" rel="noopener" style="color:inherit">${esc(e.doc)}</a></p>` : ""}`;
+    if (e.curve) {
+      const wide = $("curve").clientWidth, s = e.curve.series;
+      $("curve").append(VD.chart(e.curve.dates, [["有风控", s.risk_controlled, "--s1"], ["无风控", s.baseline, "--s2"], ["沪深 300", s.csi300, "--s3"]]
+        .map(([l, values, color]) => ({ label: l, values, color })), { fmt: (v) => `${(v / 10000).toFixed(1)} 万`, name: "净值曲线", width: Math.max(320, wide), height: 230, ticks: wide < 500 ? 3 : 5 }));
+    }
+  }
+
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-kind],[data-id]");
+    if (!el) return;
+    if (el.dataset.kind) kind = el.dataset.kind; else id = el.dataset.id;
+    const key = el.dataset.kind ? `[data-kind="${kind}"]` : `[data-id="${id}"]`;
+    render();
+    document.querySelector(key).focus({ preventScroll: true });
+    if (el.dataset.id && matchMedia("(max-width: 1000px)").matches) $("detail").scrollIntoView({ block: "start" });
+  });
+  renderSummary();
+  render();
+})();
+</script>
+</body>
+</html>
