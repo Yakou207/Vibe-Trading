@@ -12,6 +12,7 @@ TEMPLATES = (
     "my_stocks_template.html",
     "factor_library_template.html",
     "experiments_template.html",
+    "rl_template.html",
     "desk_template.html",
 )
 

@@ -2,8 +2,8 @@
 
 Uses strictly fictional sample tickers (``999001.SH``..``999010.SH``) from ``demo_fixtures`` and
 only numpy and pandas (needed by the picker's scoring imports), so GitHub Actions can publish an
-interactive preview without network access or API keys. The factor library and the
-experiment register are the exceptions: they show real aggregate results, and their banners say so.
+interactive preview without network access or API keys. The factor library,
+the experiment register and the RL page are the exceptions: they show real aggregate results, and their banners say so.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ from fintech_quant.reports.picker import (  # noqa: E402
     stock_payload,
     universe_payload,
 )
+from fintech_quant.reports.rl_lab import render_rl_html, rl_payload  # noqa: E402
 
 
 def _banner(notice: str) -> str:
@@ -218,12 +219,20 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
         label="experiments body",
     )
 
+    rl_html = _replace_required(
+        render_rl_html(rl_payload(None), nav=nav_html("/rl", static=True)),
+        "<body>",
+        f"<body>\n{EXPERIMENTS_BANNER_HTML}",
+        label="rl body",
+    )
+
     written = []
     for name, text in (
         ("index.html", picker_html),
         ("my.html", my_html),
         ("factors.html", factors_html),
         ("experiments.html", experiments_html),
+        ("rl.html", rl_html),
         ("validation.html", desk_html),
         (".nojekyll", ""),
     ):
