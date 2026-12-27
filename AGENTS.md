@@ -68,6 +68,19 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
+### 2026-12-28 daily data no longer depends on the validation verdict (not a strategy change)
+
+- The user's direction: daily data is routine work and must not stop because of validation. The
+  project is becoming a quant workbench plus a stock-picking side; paper validation will be one
+  page of it.
+- The scheduled wrapper refreshed the shadow pools, v2 scores and pre-market brief only after an
+  accepted audit. The epoch-2 audit has failed on returns since 2026-12-14, so those outputs stayed
+  at 2026-12-11 while raw data kept advancing. They now refresh after every committed cycle. The
+  data-health gate inside the cycle still applies.
+- Still coupled: collection runs inside the paper cycle, so a missed session (evidence gap), a
+  checkout off `main`, or uncommitted tracked changes still stop new data. Splitting collection
+  into its own job waits on the owner's decision to close epoch 2.
+
 ### 2026-12-22 collector time budget: a stage timeout no longer loses progress (not a strategy change)
 
 - The 2026-12-21 post-close failed all five attempts on a slow proxy. Three were killed by the

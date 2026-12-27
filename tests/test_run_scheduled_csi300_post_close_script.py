@@ -74,6 +74,12 @@ class RunScheduledTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def _mark_research_current(self, as_of: date) -> None:
+        for marker_path in RESEARCH_SCRIPTS.values():
+            marker = marker_path(self.root)
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(json.dumps({"as_of": as_of.isoformat()}), encoding="utf-8")
+
     def _run(self, runner: "FakeRunner", now: datetime, **kwargs: object) -> dict[str, object]:
         return run_scheduled(
             self.config,
@@ -116,6 +122,7 @@ class RunScheduledTest(unittest.TestCase):
 
     def test_non_trading_day_with_current_state_does_nothing(self) -> None:
         self._write_state(date(2026, 10, 9))
+        self._mark_research_current(date(2026, 10, 9))
         runner = FakeRunner(self, post_close_codes=[])
 
         result = self._run(runner, _at(date(2026, 10, 10), 17, 30))
@@ -125,6 +132,7 @@ class RunScheduledTest(unittest.TestCase):
         self.assertEqual(self.notifications, [])
 
     def test_before_ready_time_does_not_run_today(self) -> None:
+        self._mark_research_current(date(2026, 10, 8))
         runner = FakeRunner(self, post_close_codes=[])
 
         result = self._run(runner, _at(date(2026, 10, 9), 15, 5))
@@ -207,6 +215,7 @@ class RunScheduledTest(unittest.TestCase):
 
         self.assertEqual(result["status"], "audit_error")
         self.assertEqual(len(self.notifications), 1)
+        self.assertEqual(set(result["research"].values()), {"refreshed"})
 
     def test_accepted_cycle_refreshes_pools_and_v2_after_the_audit(self) -> None:
         runner = FakeRunner(self, post_close_codes=[0])
@@ -237,17 +246,19 @@ class RunScheduledTest(unittest.TestCase):
         self.assertEqual(len(self.notifications), 4)
         self.assertIn("counted evidence is unaffected", self.notifications[0])
 
-    def test_failed_audit_skips_research_refreshes(self) -> None:
+    def test_failed_audit_does_not_stop_the_daily_research(self) -> None:
+        # 2026-12-14..12-25: the audit failed on returns alone, and the stock-picking data stopped
+        # at 12-11 with it. The audit judges the paper strategy, not the day's data.
         runner = FakeRunner(self, post_close_codes=[0], audit_status="FAILED")
 
         result = self._run(runner, _at(date(2026, 10, 9), 17, 30))
 
-        self.assertNotIn("research", result)
-        self.assertNotIn("scripts/refresh_momentum_pool.py", [call[1] for call in runner.calls])
+        self.assertEqual(result["audit_status"], "FAILED")
+        self.assertEqual(set(result["research"].values()), {"refreshed"})
 
     def test_up_to_date_run_catches_up_lagging_research_only_once(self) -> None:
         self._write_state(date(2026, 10, 9))
-        FakeRunner(self, post_close_codes=[])(  # an accepted audit already exists
+        FakeRunner(self, post_close_codes=[], audit_status="FAILED")(  # its verdict must not matter
             ["python", "scripts/audit_csi300_paper_validation.py"], self.log
         )
         runner = FakeRunner(self, post_close_codes=[])

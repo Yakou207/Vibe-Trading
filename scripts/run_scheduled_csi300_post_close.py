@@ -2,8 +2,8 @@
 
 Intended to be started by launchd every hour; it picks the due session from the
 Shanghai clock, so the Mac's own time zone does not matter. It only ever invokes
-``scripts/run_csi300_post_close.py`` with the fixed canonical arguments and then ``scripts/audit_csi300_paper_validation.py``; after an accepted audit it
-refreshes the research-only shadow pools and v2 snapshot. It never edits
+``scripts/run_csi300_post_close.py`` with the fixed canonical arguments and then ``scripts/audit_csi300_paper_validation.py``. Whatever the audit says, it then
+refreshes the daily stock-picking data (shadow pools, v2 snapshot, pre-market brief). It never edits
 the account, pipeline state or any manifest itself.
 """
 
@@ -104,10 +104,10 @@ def run_scheduled(
     if target is None or target <= state_date:
         _log(log, f"up to date: state={state_date} target={target}")
         result: dict[str, object] = {"status": "up_to_date", "state_as_of": state_date.isoformat()}
-        if _audit_accepted(config):  # catch up research refreshes a failed or missed run left behind
-            research = refresh_research(config, state_date, runner, notifier, log)
-            if any(value != "current" for value in research.values()):
-                result["research"] = research
+        # Catch up research refreshes a failed or missed run left behind.
+        research = refresh_research(config, state_date, runner, notifier, log)
+        if any(value != "current" for value in research.values()):
+            result["research"] = research
         return result
     expected_parent = previous_session(target, sessions)
     if expected_parent != state_date:
@@ -178,7 +178,7 @@ def run_scheduled(
     _log(log, f"audit: {' '.join(audit_command)}")
     audit_returncode = runner(audit_command, log)
     if audit_returncode != 0:
-        return _fail(
+        result = _fail(
             log,
             notifier,
             "audit_error",
@@ -186,6 +186,8 @@ def run_scheduled(
             target=target,
             attempts=attempt,
         )
+        result["research"] = refresh_research(config, target, runner, notifier, log)
+        return result
     report = _load_json(config.audit_output)
     audit_status = str(report.get("status"))
     valid_sessions = report.get("metrics", {}).get("valid_sessions")
@@ -198,8 +200,7 @@ def run_scheduled(
     }
     if audit_status == "FAILED":
         notifier(f"{target}: cycle committed but audit is FAILED (valid_sessions={valid_sessions})")
-    else:
-        result["research"] = refresh_research(config, target, runner, notifier, log)
+    result["research"] = refresh_research(config, target, runner, notifier, log)
     _log(log, f"completed: {json.dumps(result)}")
     return result
 
@@ -226,9 +227,11 @@ def research_steps(config: SchedulerConfig) -> tuple[tuple[str, list[str], Path]
 def refresh_research(
     config: SchedulerConfig, session: date, runner: Runner, notifier: Notifier, log: TextIO
 ) -> dict[str, str]:
-    """Research-only refreshes after an accepted cycle: the two shadow pools (which catch up day by
-    day), the v2 research snapshot and the pre-market brief with its market data. Each runs only while its output is behind the session. A
-    failure is logged and notified; it never changes the cycle result or the counted evidence."""
+    """Daily stock-picking data after a committed cycle: the two shadow pools (which catch up day by
+    day), the v2 research snapshot and the pre-market brief with its market data. A committed cycle
+    has already passed the data-health gate; the audit judges the paper strategy, so its verdict does
+    not matter here. Each runs only while its output is behind the session. A failure is logged and
+    notified; it never changes the cycle result or the counted evidence."""
     outcome: dict[str, str] = {}
     for name, script, marker in research_steps(config):
         if _as_of(marker) == session.isoformat():
@@ -240,12 +243,6 @@ def refresh_research(
         if returncode != 0:
             notifier(f"{session}: research refresh {name} failed; counted evidence is unaffected")
     return outcome
-
-
-def _audit_accepted(config: SchedulerConfig) -> bool:
-    if not config.audit_output.exists():
-        return False
-    return str(_load_json(config.audit_output).get("status")) in {"COLLECTING", "ELIGIBLE_FOR_REVIEW"}
 
 
 def _as_of(path: Path) -> str | None:

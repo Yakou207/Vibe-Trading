@@ -1,6 +1,6 @@
 """Refresh the shadow top-5 momentum-setup pool once per closed CSI 300 session.
 
-Run after the counted post-close cycle; the scheduled wrapper does this once the audit passes,
+Run after the counted post-close cycle; the scheduled wrapper does this whatever the audit says,
 and catches up day by day if earlier refreshes were missed. The pool
 uses the same hash-verified data the cycle committed in the pipeline state and writes only under
 ``--pool-root``. It never touches the counted paper account, the pipeline state or evidence files.
