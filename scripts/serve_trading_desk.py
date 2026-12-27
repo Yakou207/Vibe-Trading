@@ -48,7 +48,7 @@ from fintech_quant.reports.factor_library import (  # noqa: E402
     render_factor_library_html,
 )
 from fintech_quant.reports.live_stock import LiveContext, intraday_payload  # noqa: E402
-from fintech_quant.reports.nav import nav_html  # noqa: E402
+from fintech_quant.reports.page import nav_html, render_page  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     PickerData,
     events_llm_payload,
@@ -60,9 +60,6 @@ from fintech_quant.reports.picker import (  # noqa: E402
     stock_payload,
     universe_payload,
 )
-
-
-PICKER_TEMPLATE = SRC / "fintech_quant" / "reports" / "picker_template.html"
 
 
 HEARTBEAT_SECONDS = 15.0
@@ -431,11 +428,10 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
             elif path == "/api/stream":
                 self._stream()
             elif path in ("/", "/picks"):  # /picks: the picker's address before the workbench
-                as_of = state.picker().as_of
-                body = (
-                    PICKER_TEMPLATE.read_text(encoding="utf-8")
-                    .replace("__PICKER_TITLE__", f"选股 · CSI 300 · {as_of}")
-                    .replace("__NAV__", nav_html("/"))
+                body = render_page(
+                    "picker_template.html",
+                    title=f"选股 · {state.picker().as_of}",
+                    nav=nav_html("/"),
                 )
                 self._send(body.encode("utf-8"), "text/html; charset=utf-8")
             elif path == "/api/premarket-context":

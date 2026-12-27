@@ -149,7 +149,7 @@ def test_build_demo_pages_writes_self_contained_static_site(tmp_path: Path) -> N
     for page, current in (
         (picks_html, "index"), (factors_html, "factors"), (desk_html, "validation")
     ):
-        assert "__NAV__" not in page
+        assert not re.search(r"__[A-Z_]+__", page)
         assert f'href="./{current}.html" aria-current="page"' in page
         assert page.count('.html" aria-current="page"') == 1
         assert all(f"./{name}.html" in page for name in ("index", "factors", "validation"))
@@ -182,11 +182,11 @@ def test_serve_trading_desk_demo_mode_serves_all_endpoints_offline() -> None:
         assert snapshot["as_of"] == DEMO_AS_OF
         assert snapshot["quotes_status"] == "demo"
 
-        assert "CSI 300 Desk" in _get(f"http://127.0.0.1:{port}/validation")
-        assert "选股 · CSI 300" in _get(f"http://127.0.0.1:{port}/")
+        assert "模拟验证 · " in _get(f"http://127.0.0.1:{port}/validation")
+        assert "<title>选股 · " in _get(f"http://127.0.0.1:{port}/")
         assert '"id":"vol_60d"' in _get(f"http://127.0.0.1:{port}/factors")
         picks_html = _get(f"http://127.0.0.1:{port}/picks")
-        assert "选股 · CSI 300" in picks_html
+        assert "<title>选股 · " in picks_html
         assert "premarket-panel" in picks_html
 
         pm_ctx = json.loads(_get(f"http://127.0.0.1:{port}/api/premarket-context"))

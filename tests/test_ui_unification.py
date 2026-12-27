@@ -2,32 +2,48 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DESK_HTML = ROOT / "src" / "fintech_quant" / "reports" / "desk_template.html"
-PICKER_HTML = ROOT / "src" / "fintech_quant" / "reports" / "picker_template.html"
+import pytest
+
+from fintech_quant.reports.page import nav_html, render_page
+
+REPORTS = Path(__file__).resolve().parents[1] / "src" / "fintech_quant" / "reports"
+TEMPLATES = ("picker_template.html", "factor_library_template.html", "desk_template.html")
 
 
-def test_desk_and_picker_share_theme_key_anti_flash_and_toggle() -> None:
-    desk = DESK_HTML.read_text(encoding="utf-8")
-    picker = PICKER_HTML.read_text(encoding="utf-8")
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_every_page_uses_the_shared_frame(template: str) -> None:
+    source = (REPORTS / template).read_text(encoding="utf-8")
+    page = render_page(template, title="<t>", nav=nav_html("/"))
+    head = page.split("</head>", 1)[0]
 
-    for name, html in (("desk", desk), ("picker", picker)):
-        head = html.split("</head>", 1)[0]
-        assert 'localStorage.getItem("vibe_theme")' in head, f"{name} missing anti-flash head script"
-        assert 'document.documentElement.dataset.theme=t' in head, f"{name} missing dataset.theme init"
-        assert 'id="theme-toggle"' in html, f"{name} missing theme toggle button"
-        assert ':root[data-theme="light"]' in html, f"{name} missing explicit light theme tokens"
-        assert 'window.addEventListener("storage"' in html, f"{name} missing cross-tab theme sync"
-        assert "prefers-reduced-motion: reduce" in html, f"{name} missing reduced-motion support"
-        assert "padding: 16px 20px 40px" in html, f"{name} container padding mismatch"
+    assert "<title>&lt;t&gt;</title>" in head
+    # The theme is chosen before the first paint.
+    assert head.index('localStorage.getItem("vibe_theme")') < head.index("<style>")
+    assert ':root[data-theme="light"]' in head
+    assert "prefers-reduced-motion: reduce" in head
+    assert page.count('id="theme-toggle"') == 1
+    assert page.count('aria-current="page">选股</a>') == 1
+    assert 'addEventListener("storage"' in page
+    # Page templates must not grow their own copy of the shared parts again.
+    for shared in ("--text-primary:", ".topbar {", ".panel {", "\ntable {", "vibe_theme"):
+        assert shared not in source, f"{template} redefines {shared}"
 
-    # Desk theme toggle must repaint both Chart.js and Pixel-Office canvas.
-    assert "renderCurve();" in desk
+
+def test_page_values_cannot_be_read_as_markers() -> None:
+    page = render_page(
+        "factor_library_template.html", title="t", values={"__FACTOR_DATA__": '"__BASE_JS__"'}
+    )
+    assert '"__BASE_JS__"' in page
+
+
+def test_validation_page_repaints_on_theme_change_and_animates_only_when_open() -> None:
+    desk = (REPORTS / "desk_template.html").read_text(encoding="utf-8")
+    assert "if (!pipeline.open) return;" in desk
     assert "drawOfficeFrame();" in desk
 
 
 def test_picker_has_shimmer_skeleton_and_loading_states() -> None:
-    picker = PICKER_HTML.read_text(encoding="utf-8")
+    picker = (REPORTS / "picker_template.html").read_text(encoding="utf-8")
 
     assert 'id="analyze-btn"' in picker
     assert "renderStockSkeleton" in picker

@@ -9,20 +9,19 @@ mutates the paper account or pipeline state.
 from __future__ import annotations
 
 import csv
-import html
 import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Mapping, Sequence
 
 from fintech_quant.data.run_artifacts import sha256_file
+from fintech_quant.reports.page import json_script, render_page
 
 
 SCHEMA_VERSION = 1
 REQUIRED_SESSIONS = 40
 REQUIRED_CALENDAR_DAYS = 56
 CANDIDATE_LIMIT = 12
-TEMPLATE_PATH = Path(__file__).with_name("desk_template.html")
 COMPONENT_ORDER = ("fundamental", "technical", "capital_flow", "sentiment")
 # Backtests withdrawn after publication; an audit gate that read one is not evidence.
 WITHDRAWN_BACKTESTS = ("hfq-formal-20260713",)
@@ -148,15 +147,15 @@ def watched_symbols(snapshot: Mapping[str, object]) -> list[str]:
 
 
 def render_desk_html(snapshot: Mapping[str, object], *, live: bool, nav: str = "") -> str:
-    payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).replace(
-        "<", "\\u003c"
-    )
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    return (
-        template.replace("__NAV__", nav)
-        .replace("__DESK_SNAPSHOT__", payload)
-        .replace("__DESK_LIVE__", "true" if live else "false")
-        .replace("__DESK_TITLE__", html.escape(f"CSI 300 Desk · {snapshot['as_of']}"))
+    payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    return render_page(
+        "desk_template.html",
+        title=f"模拟验证 · {snapshot['as_of']}",
+        nav=nav,
+        values={
+            "__DESK_LIVE__": "true" if live else "false",
+            "__DESK_SNAPSHOT__": json_script(payload),
+        },
     )
 
 

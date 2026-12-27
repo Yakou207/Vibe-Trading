@@ -6,7 +6,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-TEMPLATE_PATH = Path(__file__).with_name("factor_library_template.html")
+from fintech_quant.reports.page import json_script, render_page
+
 DEMO_PAYLOAD_PATH = Path(__file__).with_name("demo_factor_library.json")
 SAMPLES = ("train", "holdout")
 SIGNIFICANT_T = 2.0
@@ -105,11 +106,12 @@ def verdict(train_t: float, holdout_t: float) -> str:
 
 
 def render_factor_library_html(payload: Mapping[str, object] | None, *, nav: str) -> str:
-    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    return (
-        TEMPLATE_PATH.read_text(encoding="utf-8")
-        .replace("__NAV__", nav)
-        .replace("__FACTOR_DATA__", data)
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return render_page(
+        "factor_library_template.html",
+        title="因子库",
+        nav=nav,
+        values={"__FACTOR_DATA__": json_script(data)},
     )
 
 
