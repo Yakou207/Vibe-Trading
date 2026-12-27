@@ -294,7 +294,6 @@ class ResearchScoringTest(unittest.TestCase):
         self.assertNotIn("dragon_tiger_positive", score.missing_fields)
 
     def test_dragon_tiger_information_uses_latest_same_symbol_past_record(self) -> None:
-        from fintech_quant.information import InformationCategory, InformationRecord
         from fintech_quant.research.dataset import FeatureRow, ResearchDataset
         from fintech_quant.research.scoring import build_stock_scores
 

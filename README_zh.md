@@ -7,7 +7,7 @@
 多因子选股 · Martin Luk 式入场位置研究 · 事件 NLP · Jev 决策模型判断 · 失败即停的纸面交易证据链
 
 ![Python](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-695%20passing-2ea44f)
+[![CI](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml/badge.svg)](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0969da?logo=githubpages&logoColor=white)](https://yakou207.github.io/Vibe-Trading/)
 ![Market](https://img.shields.io/badge/market-CSI%20300%20A--shares-c0392b)
@@ -143,7 +143,7 @@ flowchart TB
 
 | 领域 | 工具 |
 | --- | --- |
-| 语言与测试 | Python 3.14 标准库为核心，pytest（540 个测试），ruff |
+| 语言与测试 | Python 3.14 标准库为核心，pytest，ruff |
 | 数据 | AkShare（新浪、腾讯、东方财富、巨潮、同花顺接口），Tushare 适配器 |
 | 研究 | pandas / NumPy（研究扩展），自研时点关联与清单链 |
 | 机器学习 | PyTorch DQN 与线性拟合 Q（仅诊断），Gymnasium |
@@ -195,7 +195,7 @@ src/fintech_quant/
   training/      DQN、拟合 Q 与滚动前推评估（诊断）
   reports/       看板、选股页、收益曲线、盘前简报
 scripts/         命令行入口
-tests/           覆盖数据、研究、执行与报告的 540 个测试
+tests/           覆盖数据、研究、执行与报告的测试
 docs/            运行手册、研究笔记、设计文档
 ```
 

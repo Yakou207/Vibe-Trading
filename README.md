@@ -7,7 +7,7 @@
 Multi-factor stock selection · Martin Luk–style entry research · event NLP · Jev decision-model judgment · fail-closed paper-trading evidence
 
 ![Python](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-695%20passing-2ea44f)
+[![CI](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml/badge.svg)](https://github.com/Yakou207/Vibe-Trading/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0969da?logo=githubpages&logoColor=white)](https://yakou207.github.io/Vibe-Trading/)
 ![Market](https://img.shields.io/badge/market-CSI%20300%20A--shares-c0392b)
@@ -159,7 +159,7 @@ flowchart TB
 
 | Area | Tools |
 | --- | --- |
-| Language & tests | Python 3.14 standard library core, pytest (540 tests), ruff |
+| Language & tests | Python 3.14 standard library core, pytest, ruff |
 | Data | AkShare (Sina, Tencent, Eastmoney, CNInfo, Tonghuashun endpoints), Tushare adapter |
 | Research | pandas / NumPy for research extras, custom point-in-time joins and manifest chain |
 | ML | PyTorch DQN and linear fitted-Q (diagnostic only), Gymnasium |
@@ -213,7 +213,7 @@ src/fintech_quant/
   training/      DQN, fitted-Q and walk-forward evaluation (diagnostic)
   reports/       dashboards, picker, PnL curve, pre-market brief
 scripts/         command-line entry points
-tests/           540 tests across data, research, execution and reports
+tests/           tests across data, research, execution and reports
 docs/            operations guide, research notes, design specs
 ```
 

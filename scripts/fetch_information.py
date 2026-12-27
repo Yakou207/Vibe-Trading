@@ -11,7 +11,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from fintech_quant.clock import shanghai_today  # noqa: E402
-from fintech_quant.information import (
+from fintech_quant.information import (  # noqa: E402
     AkShareDragonTigerFetcher,
     AkShareFundFlowFetcher,
     AkShareFundamentalFetcher,

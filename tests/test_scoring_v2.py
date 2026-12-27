@@ -8,7 +8,6 @@ from fintech_quant.research.factor_lab import purged_train_dates
 from fintech_quant.research.scoring_v2 import (
     CATEGORIES,
     FACTOR_NAMES,
-    category_scores,
     category_weights,
     current_score_summary,
     fit_scoring_v2,

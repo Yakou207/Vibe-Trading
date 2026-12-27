@@ -202,7 +202,9 @@ def test_server_streams_snapshot_events(tmp_path: Path) -> None:
     try:
         snapshot = json.loads(_get(f"http://127.0.0.1:{port}/api/snapshot"))
         assert snapshot["as_of"] == "2026-07-16"
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/stream", timeout=5) as stream:
+        with _NO_PROXY_OPENER.open(
+            f"http://127.0.0.1:{port}/api/stream", timeout=5
+        ) as stream:
             assert stream.readline() == b"event: snapshot\n"
             payload = json.loads(stream.readline().decode("utf-8").removeprefix("data: "))
         assert payload["as_of"] == "2026-07-16"
@@ -211,11 +213,15 @@ def test_server_streams_snapshot_events(tmp_path: Path) -> None:
         process.wait(timeout=5)
 
 
+# the server is local: a system proxy must not see these requests
+_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _get(url: str) -> str:
     deadline = time.monotonic() + 10
     while True:
         try:
-            with urllib.request.urlopen(url, timeout=2) as response:
+            with _NO_PROXY_OPENER.open(url, timeout=2) as response:
                 return response.read().decode("utf-8")
         except OSError:
             if time.monotonic() > deadline:
