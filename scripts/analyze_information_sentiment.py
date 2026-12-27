@@ -9,8 +9,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fintech_quant.information.repository import InformationRepository
-from fintech_quant.information.sentiment import analyze_information_records
+from fintech_quant.information.repository import InformationRepository  # noqa: E402
+from fintech_quant.information.sentiment import analyze_information_records  # noqa: E402
 
 
 def main() -> int:

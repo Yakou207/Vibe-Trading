@@ -14,8 +14,8 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fintech_quant.data.deadline import call_with_deadline
-from fintech_quant.data.errors import MissingProviderDependency, ProviderFetchError
+from fintech_quant.data.deadline import call_with_deadline  # noqa: E402
+from fintech_quant.data.errors import MissingProviderDependency, ProviderFetchError  # noqa: E402
 
 PROVIDER_TIMEOUT_SECONDS = 120.0
 CSI300_HISTORY_START = "20050101"  # CSI 300 base date is 2004-12-31

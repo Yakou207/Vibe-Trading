@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import unittest
 
+from fintech_quant.features import ComponentScore, StockScore
+
 
 class ScoredBaselineStrategyTest(unittest.TestCase):
     def test_buys_when_score_is_high_and_risk_allows(self) -> None:
@@ -177,9 +179,7 @@ class ScoredBaselineStrategyTest(unittest.TestCase):
         self.assertEqual(decision.confidence, 1.0)
         self.assertIn("exit", decision.reason.lower())
 
-def _stock_score(total: float, confidence: float) -> "StockScore":
-    from fintech_quant.features import ComponentScore, StockScore
-
+def _stock_score(total: float, confidence: float) -> StockScore:
     return StockScore(
         symbol="000001.SZ",
         total=total,
