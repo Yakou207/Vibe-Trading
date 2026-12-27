@@ -198,12 +198,17 @@ with the fix is 2026-11-05; its dry run captured 766 Q3 rows and left no member 
 growth (`688981.SH` stays on the half-year report until Sina publishes its Q3). Regression tests are the two lookback tests in
 `tests/test_collect_point_in_time_factors_script.py`.
 
-## 2026-12-22 epoch-2 review (draft)
+## 2026-12-28 epoch 2 closed; data-only daily run
 
-The completed window fails the excess-return gate (-2.90% at 2026-12-21). The draft review, with the
-decisions it needs from the owner, is `docs/research/2026-12-22-epoch-2-review.md`. Epoch 2 is still
-open and the daily cycle still runs. While the audit is `FAILED` the wrapper skips the research
-refresh, so the shadow pools, v2 scores and pre-market brief stay at 2026-12-11.
+Epoch 2 is closed as failed (final cycle 2026-12-25). Do not run a paper cycle: the entrypoint
+refuses while `data/paper/csi300_baseline/epoch_closure.json` matches the active anchor. Review:
+`docs/research/2026-12-22-epoch-2-review.md`. Closed with `scripts/close_csi300_paper_epoch.py`.
+
+The same launchd job now advances `outputs/research/csi300_daily/pipeline_state.json` with
+`run_csi300_post_close.py --data-only`, then refreshes the shadow pools, v2 scores and the
+market-only brief. `runs.jsonl` lines carry `"mode": "data_only"`. Missed sessions need no manual
+catch-up: the next run collects from the last completed date. The paper instructions below are kept
+as history.
 
 ## 2026-12-22 collector time budget (2026-12-21 timeouts)
 

@@ -5,6 +5,9 @@ Shanghai clock, so the Mac's own time zone does not matter. It only ever invokes
 ``scripts/run_csi300_post_close.py`` with the fixed canonical arguments and then ``scripts/audit_csi300_paper_validation.py``. Whatever the audit says, it then
 refreshes the daily stock-picking data (shadow pools, v2 snapshot, pre-market brief). It never edits
 the account, pipeline state or any manifest itself.
+
+Once the paper epoch is closed (``fintech_quant.epoch_closure``) it stops trading and auditing and
+only advances the separate data-only chain that feeds the research outputs and the desk.
 """
 
 from __future__ import annotations
@@ -24,6 +27,12 @@ from zoneinfo import ZoneInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from fintech_quant.epoch_closure import epoch_closed  # noqa: E402
+
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 # A-shares close at 15:00; provider daily bars are normally complete by about 16:00. If they are
 # not, the price freshness gate fails closed and the 30-minute retries pick the data up later.
@@ -49,6 +58,8 @@ class SchedulerConfig:
     comparison: Path
     audit_output: Path
     log_dir: Path
+    research_state: Path
+    research_cycles: Path
     max_attempts: int = 5
     retry_delay_seconds: int = 1800
 
@@ -64,6 +75,8 @@ def default_config(root: Path = ROOT) -> SchedulerConfig:
         comparison=root / "outputs/csi300_research/hfq-formal-20260713/benchmark_comparison.json",
         audit_output=root / "outputs/paper_trading/csi300_baseline/validation_report.json",
         log_dir=root / "outputs/automation/csi300_post_close",
+        research_state=root / "outputs/research/csi300_daily/pipeline_state.json",
+        research_cycles=root / "outputs/research/csi300_daily",
     )
 
 
@@ -99,6 +112,8 @@ def run_scheduled(
     _log(log, f"wrapper start now={now.isoformat()}")
     if git_problem is not None:
         return _fail(log, notifier, "blocked", git_problem)
+    if epoch_closed(config.state):
+        return _run_data_only(config, target_session(now, sessions), runner, notifier, sleeper, log)
     state_date = date.fromisoformat(str(_load_json(config.state)["last_successful_as_of"]))
     target = target_session(now, sessions)
     if target is None or target <= state_date:
@@ -205,20 +220,90 @@ def run_scheduled(
     return result
 
 
+def _run_data_only(
+    config: SchedulerConfig,
+    target: date | None,
+    runner: Runner,
+    notifier: Notifier,
+    sleeper: Callable[[float], None],
+    log: TextIO,
+) -> dict[str, object]:
+    """After closure: collect the session, then refresh research. No account, cycle or audit."""
+    state_date = date.fromisoformat(str(_load_json(config.research_state)["last_successful_as_of"]))
+    attempts = 0
+    if target is not None and target > state_date:
+        command = [
+            str(config.python),
+            POST_CLOSE_SCRIPT,
+            "--data-only",
+            "--as-of",
+            target.isoformat(),
+            "--state",
+            str(config.research_state),
+            "--account",
+            str(config.account),
+            "--membership",
+            str(config.membership),
+            "--comparison",
+            str(config.comparison),
+            "--cycle-root",
+            str(config.research_cycles),
+        ]
+        for attempts in range(1, config.max_attempts + 1):
+            _log(log, f"data-only attempt {attempts}/{config.max_attempts}: {' '.join(command)}")
+            returncode = runner(command, log)
+            _log(log, f"data-only attempt {attempts} exit={returncode}")
+            if returncode == 0:
+                break
+            if attempts == config.max_attempts:
+                message = f"{target}: research data update failed {attempts} times"
+                return _fail(log, notifier, "failed", message, target=target, attempts=attempts)
+            sleeper(config.retry_delay_seconds)
+        state_date = target
+    research = refresh_research(config, state_date, runner, notifier, log)
+    result: dict[str, object] = {
+        "status": "completed" if attempts else "up_to_date",
+        "mode": "data_only",
+        "state_as_of": state_date.isoformat(),
+    }
+    if attempts:
+        result["attempts"] = attempts
+    if any(value != "current" for value in research.values()):
+        result["research"] = research
+    _log(log, f"data-only: {json.dumps(result)}")
+    return result
+
+
 def research_steps(config: SchedulerConfig) -> tuple[tuple[str, list[str], Path], ...]:
     """(name, command, file whose "as_of" shows how far it has been refreshed)."""
+    closed = epoch_closed(config.state)
+    state = ["--state", str(config.research_state)] if closed else []
     return (
-        ("shadow_pool_v1", [POOL_V1_SCRIPT], config.root / "outputs/momentum_pool/state.json"),
-        ("shadow_pool_v2", [POOL_V2_SCRIPT], config.root / "outputs/momentum_pool_v2/state.json"),
+        (
+            "shadow_pool_v1",
+            [POOL_V1_SCRIPT, *state],
+            config.root / "outputs/momentum_pool/state.json",
+        ),
+        (
+            "shadow_pool_v2",
+            [POOL_V2_SCRIPT, *state],
+            config.root / "outputs/momentum_pool_v2/state.json",
+        ),
         (
             "scoring_v2",
-            [SCORING_V2_SCRIPT, "--offline", "--report", str(config.log_dir / "scoring_v2_report.md")],
+            [
+                SCORING_V2_SCRIPT,
+                "--offline",
+                "--report",
+                str(config.log_dir / "scoring_v2_report.md"),
+                *(["--pipeline-state", str(config.research_state)] if closed else []),
+            ],
             config.root / "outputs/research/scoring_v2/latest_scores.json",
         ),
         # After scoring_v2: the brief shows the v2 snapshot only when it is for the same date.
         (
             "premarket_brief",
-            [PREMARKET_BRIEF_SCRIPT, "--market-data"],
+            [PREMARKET_BRIEF_SCRIPT, *(["--market-only", *state] if closed else ["--market-data"])],
             config.root / "outputs/premarket/state.json",
         ),
     )

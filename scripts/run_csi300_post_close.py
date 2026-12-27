@@ -29,6 +29,7 @@ from fintech_quant.data.manifest_chain import (  # noqa: E402
 )
 from fintech_quant.data.run_artifacts import sha256_file  # noqa: E402
 from fintech_quant.data.symbols import normalize_a_share_symbol  # noqa: E402
+from fintech_quant.epoch_closure import epoch_closed  # noqa: E402
 from fintech_quant.execution.paper_evidence import load_verified_anchor  # noqa: E402
 
 
@@ -62,6 +63,7 @@ class PipelineConfig:
     constituent_timeout: int = 60
     stage_timeout: int = 1800
     paper_timeout: int = 600
+    data_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,11 @@ def main() -> int:
     parser.add_argument("--constituent-timeout", type=int, default=60)
     parser.add_argument("--stage-timeout", type=int, default=1800)
     parser.add_argument("--paper-timeout", type=int, default=600)
+    parser.add_argument(
+        "--data-only",
+        action="store_true",
+        help="Collect and score the session for research outputs; no account, paper cycle or audit.",
+    )
     args = parser.parse_args()
     config = PipelineConfig(
         as_of=date.fromisoformat(args.as_of),
@@ -131,6 +138,7 @@ def main() -> int:
         constituent_timeout=args.constituent_timeout,
         stage_timeout=args.stage_timeout,
         paper_timeout=args.paper_timeout,
+        data_only=args.data_only,
     )
     result = run_pipeline(config)
     for key, value in result.items():
@@ -143,18 +151,26 @@ def run_pipeline(config: PipelineConfig, *, runner: Runner | None = None) -> dic
     _require_positive_timeouts(config)
     pnl_curve = _resolve_pnl_curve(config)
     state = _load_state(config.state)
-    validation_anchor = _verified_reference(state, "validation_anchor")
     previous_as_of = date.fromisoformat(str(state["last_successful_as_of"]))
-    _require_account_state_alignment(config.account, previous_as_of)
-    evidence_parent = _active_evidence_parent(
-        state,
-        validation_anchor=validation_anchor,
-        account=config.account,
-        state_date=previous_as_of,
-    )
+    if config.data_only:
+        if "validation_anchor" in state:
+            raise ValueError("data-only runs need the research state, not the paper state")
+    else:
+        validation_anchor = _verified_reference(state, "validation_anchor")
+        if epoch_closed(config.state):
+            raise ValueError("this paper epoch is closed; start a new epoch before trading")
+        _require_account_state_alignment(config.account, previous_as_of)
+        evidence_parent = _active_evidence_parent(
+            state,
+            validation_anchor=validation_anchor,
+            account=config.account,
+            state_date=previous_as_of,
+        )
     if config.as_of < previous_as_of:
         raise ValueError("as_of must not precede pipeline state")
     if config.as_of == previous_as_of:
+        if config.data_only:
+            return {"status": "already_completed", "as_of": config.as_of.isoformat()}
         _validate_completed_state(state, config)
         validation_status, validation_report = _run_validation_audit(
             config,
@@ -235,7 +251,8 @@ def run_pipeline(config: PipelineConfig, *, runner: Runner | None = None) -> dic
         timeout=config.stage_timeout,
     )
     _require_file(benchmark, "benchmark")
-    _require_next_validation_session(evidence_parent, benchmark, config.as_of)
+    if not config.data_only:
+        _require_next_validation_session(evidence_parent, benchmark, config.as_of)
 
     factor_raw, factor_processed = _factor_stage(
         config,
@@ -281,6 +298,33 @@ def run_pipeline(config: PipelineConfig, *, runner: Runner | None = None) -> dic
     _require_file(decision_report, "daily decision report")
     if _load_json(data_health).get("passed") is not True:
         raise ValueError("daily data health did not pass")
+
+    manifests = {
+        "signal_price": _manifest_state(signal_raw, signal_processed),
+        "execution_price": _manifest_state(execution_raw, execution_processed),
+        "factor": _manifest_state(factor_raw, factor_processed),
+        "corporate_action": _manifest_state(action_raw, action_processed),
+    }
+    if config.data_only:
+        _write_state_atomic(
+            config.state,
+            {
+                "schema_version": 1,
+                "last_successful_as_of": config.as_of.isoformat(),
+                "git_sha": _git_sha(),
+                "membership": _reference(config.membership),
+                "current_universe": _reference(current_universe),
+                "benchmark": _reference(benchmark),
+                "decision_report": _reference(decision_report),
+                "data_health": _reference(data_health),
+                "manifests": manifests,
+            },
+        )
+        return {
+            "status": "completed",
+            "as_of": config.as_of.isoformat(),
+            "state": str(config.state),
+        }
 
     paper_command = [
         "scripts/run_post_close_daily_cycle.py",
@@ -337,12 +381,7 @@ def run_pipeline(config: PipelineConfig, *, runner: Runner | None = None) -> dic
         "cycle_manifest": cycle_reference,
         "evidence_parent": cycle_reference,
         "account": _reference(config.account),
-        "manifests": {
-            "signal_price": _manifest_state(signal_raw, signal_processed),
-            "execution_price": _manifest_state(execution_raw, execution_processed),
-            "factor": _manifest_state(factor_raw, factor_processed),
-            "corporate_action": _manifest_state(action_raw, action_processed),
-        },
+        "manifests": manifests,
     }
     _write_state_atomic(config.state, new_state)
     validation_status, validation_report = _run_validation_audit(

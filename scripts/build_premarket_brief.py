@@ -62,9 +62,17 @@ def main() -> int:
         help="Also fetch the market pulse and the pitfall calendar for the signal date.",
     )
     parser.add_argument("--state", default="data/paper/csi300_baseline/pipeline_state.json")
+    parser.add_argument(
+        "--market-only",
+        action="store_true",
+        help="No paper cycle: only the market pulse and pitfall calendar for the --state date.",
+    )
     parser.add_argument("--near-limit-pct", type=float, default=0.01)
     parser.add_argument("--large-gap-pct", type=float, default=0.05)
     args = parser.parse_args()
+
+    if args.market_only:
+        return market_only_brief(Path(args.state), Path(args.output_root), args.capital)
 
     cycle_root = Path(args.cycle_root)
     cycle_dir = Path(args.cycle_dir) if args.cycle_dir else latest_complete_cycle(cycle_root)
@@ -114,6 +122,32 @@ def main() -> int:
         if check["flags"]:
             print(f"{check['symbol']} {' '.join(check['flags'])}")
     print(f"output={output_dir / 'brief_auction.html'}")
+    return 0
+
+
+def market_only_brief(state_path: Path, output_root: Path, capital: float) -> int:
+    """The brief once the paper epoch is closed: market data for `/picks`, no strategy orders."""
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    signal_date = str(state["last_successful_as_of"])
+    universe_dir = Path(state["current_universe"]["path"]).parent
+    ensure_outside(output_root / signal_date, [Path("data/paper"), universe_dir])
+    brief = {
+        "schema_version": 1,
+        "kind": "premarket_market_only",
+        "signal_date": signal_date,
+        # The 09:25 auction check sizes the watched pool names with these.
+        "capital": capital,
+        "policy": {"commission_rate": 0.0003, "minimum_commission": 5.0},
+        "targets": [],
+        "near_miss": [],
+        "paper_exits": [],
+        **market_data(universe_dir, state_path, output_root, signal_date),
+    }
+    write_once(output_root / signal_date / "brief.json", dumps(brief))
+    (output_root / "state.json").write_text(
+        json.dumps({"as_of": signal_date}) + "\n", encoding="utf-8"
+    )
+    print(f"signal_date={signal_date}")
     return 0
 
 

@@ -68,6 +68,22 @@ system for fintech graduate-school portfolio work.
 
 ## Current Implementation Status
 
+### 2026-12-28 epoch 2 closed as failed; daily run is data-only
+
+- The owner closed epoch 2. Final cycle 2026-12-25: 50 sessions, paper -7.79% against CSI 300
+  -6.42% (excess -1.37%), maximum drawdown 8.70%. The strategy did not pass and will not run in
+  another epoch. Review: `docs/research/2026-12-22-epoch-2-review.md`.
+- `data/paper/csi300_baseline/epoch_closure.json` records the closure and names the epoch anchor.
+  While it matches the active anchor, `run_csi300_post_close.py` refuses paper cycles. The account
+  is frozen at CNY 92,211.71 with 17 open positions. A new epoch needs a new account and anchor
+  (the all-cash bridge does not apply), pre-registered rules, and `hfq-lagfix-20261029` as its
+  comparison, never the withdrawn `hfq-formal-20260713`.
+- The hourly launchd job now runs `run_csi300_post_close.py --data-only`: the same collection,
+  health gate and scoring, with no account, cycle or audit. Its state and daily folders are in
+  `outputs/research/csi300_daily/`. The shadow pools, v2 scores, market-only pre-market brief and
+  the desk's `/picks` read from there. The desk's main page keeps showing the final paper cycle.
+- DQN exposure and live trading remain disabled.
+
 ### 2026-12-28 daily data no longer depends on the validation verdict (not a strategy change)
 
 - The user's direction: daily data is routine work and must not stop because of validation. The
@@ -77,9 +93,8 @@ system for fintech graduate-school portfolio work.
   accepted audit. The epoch-2 audit has failed on returns since 2026-12-14, so those outputs stayed
   at 2026-12-11 while raw data kept advancing. They now refresh after every committed cycle. The
   data-health gate inside the cycle still applies.
-- Still coupled: collection runs inside the paper cycle, so a missed session (evidence gap), a
-  checkout off `main`, or uncommitted tracked changes still stop new data. Splitting collection
-  into its own job waits on the owner's decision to close epoch 2.
+- Collection was split from the paper cycle when epoch 2 closed (above), so a missed session no
+  longer stops new data. A checkout off `main` or uncommitted tracked changes still do.
 
 ### 2026-12-22 collector time budget: a stage timeout no longer loses progress (not a strategy change)
 
@@ -99,8 +114,8 @@ system for fintech graduate-school portfolio work.
   was built to measure, not an operational fault, and the daily "audit is FAILED" notification
   will repeat until the epoch is closed.
 - The audit's `walk_forward_excess` pass is not valid: the epoch anchor references the withdrawn
-  `hfq-formal-20260713` backtest. The corrected run fails two of four segments. The draft review
-  and open decisions are in `docs/research/2026-12-22-epoch-2-review.md`; epoch 2 is not closed.
+  `hfq-formal-20260713` backtest. The corrected run fails two of four segments. The review
+  is `docs/research/2026-12-22-epoch-2-review.md`; epoch 2 was closed on 2026-12-28.
 
 ### 2026-12-12 auditor: verified insufficient cash is not an anomaly (not a strategy change)
 
@@ -612,6 +627,6 @@ until all of the following hold:
 - Every daily decision can be reproduced from immutable input data, recorded
   configuration, and a known code commit.
 
-When resuming implementation, start from the canonical CSI 300 account/state, the latest V2 audit,
-and the preserved 2026-07-14 calendar-hash failure described above. The 30-stock STAR Market set is
+When resuming implementation, start from the 2026-12-28 closure above: epoch 2 is closed and only the
+data-only daily run is active. The 30-stock STAR Market set is
 only a diagnostic fixture and must not replace or block the CSI 300 paper-validation path.

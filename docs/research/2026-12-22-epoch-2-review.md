@@ -1,14 +1,25 @@
-# Epoch-2 paper validation review (DRAFT, 2026-12-22)
+# Epoch-2 paper validation review (2026-12-22, closed 2026-12-28)
 
-Status: **draft, epoch not closed.** The decisions at the end belong to the project owner. This
-review only read the recorded evidence. It changed no cycle, account, anchor or strategy rule.
+Status: **closed as failed.** The project owner approved the closure. The analysis below covers the
+46 sessions to 2026-12-21, when it was drafted. Four more cycles ran before the closure:
+
+| | First full window (12-14) | This analysis (12-21) | Final cycle (12-25) |
+|---|---:|---:|---:|
+| Sessions | 41 | 46 | 50 |
+| Paper account | −6.28% | −7.29% | −7.79% |
+| CSI 300 | −4.13% | −4.39% | −6.42% |
+| Excess | **−2.14%** | **−2.90%** | **−1.37%** |
+| Maximum drawdown | 7.20% | 8.48% | 8.70% |
+
+The gap narrowed at the end because the index fell, not because the account gained. The review only
+read the recorded evidence; no cycle, account, anchor or strategy rule was changed.
 
 ## Verdict
 
 **The scored baseline did not pass.** Over 46 sessions (2026-10-19 to 2026-12-21) the paper account
 returned −7.29% against −4.39% for CSI 300, an excess of **−2.90%**. The gate requires more than
-zero. Recommendation: close epoch 2 as failed, keep its evidence unchanged, and do not run this
-strategy in another epoch.
+zero. Epoch 2 is closed as failed, its evidence stays unchanged, and this strategy will not run in
+another epoch.
 
 The window first met its length requirement on 2026-12-14 (41 sessions, 57 calendar days). Excess
 was already −2.14% that day, and it has been negative at every close since 11-27. Extending the
@@ -108,22 +119,22 @@ and 12-21. Every session was eventually processed.
    as blocked. The known cause is a board lot costing more than the target weight.
 5. **The walk-forward gate cannot notice withdrawn evidence.**
 
-## Side effects of leaving the epoch open
+## Side effects while the epoch was open
 
-- The "audit is FAILED" notification repeats after every session.
-- **Research outputs are stale.** The job refreshes them only after an accepted audit, so both
-  shadow pools, the v2 scores and the pre-market brief have been stuck at 2026-12-11.
-- The daily dashboard still plots the withdrawn +118.35% curve with no warning.
+- The "audit is FAILED" notification repeated after every session.
+- **Research outputs went stale.** The job refreshed them only after an accepted audit, so both
+  shadow pools, the v2 scores and the pre-market brief stopped at 2026-12-11.
+- The trading desk and the daily dashboards plotted the withdrawn +118.35% curve with no warning.
 
-## Decisions for the owner
+## Decisions
 
-| # | Decision | Recommendation |
+| # | Decision | Outcome |
 |---|---|---|
-| 1 | Verdict on epoch 2 | Close as failed |
-| 2 | Do 11-18 and 11-19 count? | No; count 11-20. The verdict is the same either way |
-| 3 | Daily paper cycle after closing | Stop it; keep the final account and evidence as they are |
-| 4 | Research refresh | Run it independently of the audit result |
-| 5 | Withdrawn backtest | Mark it as withdrawn on the dashboard; use the corrected run in any new anchor |
+| 1 | Verdict on epoch 2 | Closed as failed |
+| 2 | Do 11-18 and 11-19 count? | No; 11-20 does. The verdict is the same either way |
+| 3 | Daily paper cycle | Stopped after 2026-12-25. The account is frozen at CNY 92,211.71 with 17 open positions; no orders were queued |
+| 4 | Research refresh | No longer depends on the audit. A data-only daily run feeds it |
+| 5 | Withdrawn backtest | The live desk now shows the corrected run. Past daily dashboards are hash-bound evidence and stay as they were. A new anchor must reference the corrected run |
 | 6 | Next epoch | Only for a new strategy with rules fixed in advance and a hold-out period |
 
 Do not tune the 15-name rule, the 70/0.8 gate or the position weights on these 46 sessions. The

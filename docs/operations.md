@@ -91,6 +91,9 @@ python scripts/run_csi300_research.py \
 
 ## CSI 300 收盘后模拟交易
 
+> 2026-12-28：epoch 2 已关闭（未通过）。定时任务现在只以 `--data-only` 更新数据和研究输出，
+> 状态在 `outputs/research/csi300_daily/`，不再执行 paper cycle 或审计。下文的 paper 流程只适用于新 epoch。
+
 `scripts/run_csi300_post_close.py` 是日常 CSI 300 唯一入口。它从
 `pipeline_state.json` 指向的最后一次成功 manifest 开始增量采集，核对当日 300 只成分，
 刷新后复权信号价、未复权成交价、点时因子、公司行为和基准，只有数据健康通过后才执行上一交易日目标并生成

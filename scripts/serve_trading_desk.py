@@ -21,6 +21,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from fintech_quant.clock import SHANGHAI, shanghai_today  # noqa: E402
+from fintech_quant.epoch_closure import epoch_closed  # noqa: E402
 from fintech_quant.information.headlines import collect_headlines  # noqa: E402
 from fintech_quant.information.premarket_live import (  # noqa: E402
     PremarketLive,
@@ -573,6 +574,13 @@ def load_env_file(path: Path) -> list[str]:
     return loaded
 
 
+def _default_state(root: Path = ROOT) -> Path:
+    """The data-only chain once the paper epoch is closed, else the paper pipeline state."""
+    paper = root / "data/paper/csi300_baseline/pipeline_state.json"
+    research = root / "outputs/research/csi300_daily/pipeline_state.json"
+    return research if epoch_closed(paper) and research.exists() else paper
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Defaults are anchored at the project root, so the desk finds the canonical artifacts
     whatever directory it is started from."""
@@ -585,11 +593,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--pnl-curve",
         type=Path,
-        default=ROOT / "outputs/csi300_research/hfq-formal-20260713/pnl_curve.json",
+        default=ROOT / "outputs/csi300_research/hfq-lagfix-20261029/pnl_curve.json",
     )
-    parser.add_argument(
-        "--state", type=Path, default=ROOT / "data/paper/csi300_baseline/pipeline_state.json"
-    )
+    parser.add_argument("--state", type=Path, default=_default_state())
     parser.add_argument("--pool-root", type=Path, default=ROOT / "outputs/momentum_pool")
     parser.add_argument("--pool-v2-root", type=Path, default=ROOT / "outputs/momentum_pool_v2")
     parser.add_argument(

@@ -68,7 +68,7 @@ class RunScheduledTest(unittest.TestCase):
             json.dumps(
                 {
                     "last_successful_as_of": as_of.isoformat(),
-                    "validation_anchor": {"path": str(self.anchor)},
+                    "validation_anchor": {"path": str(self.anchor), "sha256": "anchor-1"},
                 }
             ),
             encoding="utf-8",
@@ -271,6 +271,72 @@ class RunScheduledTest(unittest.TestCase):
         self.assertNotIn("research", again)
         self.assertEqual(len(runner.calls), 4)
 
+    def _close_epoch(self) -> None:
+        state = json.loads(self.config.state.read_text(encoding="utf-8"))
+        state["validation_anchor"]["sha256"] = "anchor-2"
+        self.config.state.write_text(json.dumps(state), encoding="utf-8")
+        self.config.state.with_name("epoch_closure.json").write_text(
+            json.dumps({"validation_anchor": {"sha256": "anchor-2"}}), encoding="utf-8"
+        )
+        self.config.research_state.parent.mkdir(parents=True)
+        self.config.research_state.write_text(
+            json.dumps({"last_successful_as_of": "2026-10-08"}), encoding="utf-8"
+        )
+
+    def test_closed_epoch_only_advances_the_data_chain_and_research(self) -> None:
+        self._close_epoch()
+        before = self._canonical_bytes()
+        runner = FakeRunner(self, post_close_codes=[1, 0])
+
+        result = self._run(runner, _at(date(2026, 10, 9), 17, 30))
+        again = self._run(runner, _at(date(2026, 10, 9), 18, 30))
+
+        self.assertEqual((result["status"], result["attempts"]), ("completed", 2))
+        self.assertEqual(set(result["research"].values()), {"refreshed"})
+        self.assertEqual(again["status"], "up_to_date")
+        self.assertEqual(len(runner.calls), 6)  # two data attempts, four refreshes, then nothing
+        for call in runner.calls[:2]:
+            self.assertIn("--data-only", call)
+            self.assertEqual(call[call.index("--state") + 1], str(self.config.research_state))
+        for call in runner.calls[2:]:
+            self.assertIn(str(self.config.research_state), call)
+        self.assertNotIn(
+            "scripts/audit_csi300_paper_validation.py", [call[1] for call in runner.calls]
+        )
+        self.assertEqual(self._canonical_bytes(), before)
+        self.assertEqual(self.notifications, [])
+
+    def test_closed_epoch_catches_up_after_missed_sessions(self) -> None:
+        self._close_epoch()
+        self.config.research_state.write_text(
+            json.dumps({"last_successful_as_of": "2026-09-30"}), encoding="utf-8"
+        )
+        runner = FakeRunner(self, post_close_codes=[0])
+
+        result = self._run(runner, _at(date(2026, 10, 9), 17, 30))
+
+        self.assertEqual((result["status"], result["state_as_of"]), ("completed", "2026-10-09"))
+
+    def test_closed_epoch_data_failure_notifies_once(self) -> None:
+        self._close_epoch()
+        runner = FakeRunner(self, post_close_codes=[1, 1, 1])
+
+        result = self._run(runner, _at(date(2026, 10, 9), 17, 30))
+
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(len(self.notifications), 1)
+
+    def test_closure_of_an_older_epoch_does_not_stop_a_new_one(self) -> None:
+        self._close_epoch()
+        state = json.loads(self.config.state.read_text(encoding="utf-8"))
+        state["validation_anchor"]["sha256"] = "anchor-3"
+        self.config.state.write_text(json.dumps(state), encoding="utf-8")
+        runner = FakeRunner(self, post_close_codes=[0])
+
+        self._run(runner, _at(date(2026, 10, 9), 17, 30))
+
+        self.assertNotIn("--data-only", runner.calls[0])
+
 
 class LaunchdPlistTest(unittest.TestCase):
     def test_plist_runs_wrapper_hourly_without_launchd_touching_desktop(self) -> None:
@@ -331,7 +397,8 @@ class FakeRunner:
             return self.audit_code
         if command[1] in RESEARCH_SCRIPTS:
             if self.research_code == 0:
-                state = json.loads(config.state.read_text(encoding="utf-8"))
+                source = config.research_state if "--data-only" in str(self.calls) else config.state
+                state = json.loads(source.read_text(encoding="utf-8"))
                 marker = RESEARCH_SCRIPTS[command[1]](config.root)
                 marker.parent.mkdir(parents=True, exist_ok=True)
                 marker.write_text(json.dumps({"as_of": state["last_successful_as_of"]}), encoding="utf-8")
@@ -339,7 +406,12 @@ class FakeRunner:
         code = self.post_close_codes.pop(0)
         if code == 0 or self.mutate_on_failure:
             as_of = date.fromisoformat(command[command.index("--as-of") + 1])
-            self.test._write_state(as_of)
+            if "--data-only" in command:
+                config.research_state.write_text(
+                    json.dumps({"last_successful_as_of": as_of.isoformat()}), encoding="utf-8"
+                )
+            else:
+                self.test._write_state(as_of)
         return code
 
 

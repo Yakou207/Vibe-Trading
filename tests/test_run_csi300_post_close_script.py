@@ -206,6 +206,45 @@ class RunCsi300PostCloseScriptTest(unittest.TestCase):
 
             self.assertEqual(runner.calls, [])
 
+    def test_closed_epoch_rejects_paper_runs_but_data_only_continues(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = _config(root)
+            state = _seed_state(config, date(2026, 1, 2))
+            _write_json(
+                config.state.with_name("epoch_closure.json"),
+                {"validation_anchor": state["validation_anchor"]},
+            )
+            runner = RecordingRunner(config)
+            with self.assertRaisesRegex(ValueError, "epoch is closed"):
+                run_pipeline(config, runner=runner)
+            self.assertEqual(runner.calls, [])
+            with self.assertRaisesRegex(ValueError, "research state"):
+                run_pipeline(replace(config, data_only=True), runner=runner)
+
+            research = root / "research" / "pipeline_state.json"
+            del state["validation_anchor"]
+            _write_json(research, state)
+            data_config = replace(
+                config, data_only=True, state=research, cycle_root=root / "research"
+            )
+            before = (config.account.read_bytes(), config.state.read_bytes())
+
+            result = run_pipeline(data_config, runner=runner)
+            calls = len(runner.calls)
+            again = run_pipeline(data_config, runner=runner)
+
+            scripts = [Path(command[0]).name for command, _ in runner.calls]
+            self.assertEqual(scripts[-1], "build_daily_decision_report.py")
+            self.assertNotIn("run_post_close_daily_cycle.py", scripts)
+            self.assertNotIn("audit_csi300_paper_validation.py", scripts)
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual((again["status"], len(runner.calls)), ("already_completed", calls))
+            saved = json.loads(research.read_text(encoding="utf-8"))
+            self.assertEqual(saved["last_successful_as_of"], config.as_of.isoformat())
+            self.assertNotIn("account", saved)
+            self.assertEqual((config.account.read_bytes(), config.state.read_bytes()), before)
+
     def test_pipeline_rejects_non_evidence_active_parent_before_fetch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
