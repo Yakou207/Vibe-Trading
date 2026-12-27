@@ -20,7 +20,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fintech_quant.clock import SHANGHAI, shanghai_today  # noqa: E402
+from fintech_quant.clock import SHANGHAI, shanghai_now, shanghai_today  # noqa: E402
 from fintech_quant.epoch_closure import epoch_closed  # noqa: E402
 from fintech_quant.information.headlines import collect_headlines  # noqa: E402
 from fintech_quant.information.premarket_live import (  # noqa: E402
@@ -32,6 +32,7 @@ from fintech_quant.reports.demo_fixtures import (  # noqa: E402
     DemoPaths,
     build_demo_workspace,
     demo_jev_payload,
+    demo_my_stocks,
     demo_premarket_context,
     demo_research_payload,
 )
@@ -47,7 +48,15 @@ from fintech_quant.reports.factor_library import (  # noqa: E402
     factor_library_payload,
     render_factor_library_html,
 )
-from fintech_quant.reports.live_stock import LiveContext, intraday_payload  # noqa: E402
+from fintech_quant.reports.live_stock import LiveContext, intraday_payload, resolve_any  # noqa: E402
+from fintech_quant.reports.my_stocks import (  # noqa: E402
+    MyStocks,
+    alert_text,
+    fund_symbol,
+    market_open,
+    notify,
+    render_my_stocks_html,
+)
 from fintech_quant.reports.page import nav_html, render_page  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     PickerData,
@@ -57,6 +66,7 @@ from fintech_quant.reports.picker import (  # noqa: E402
     load_picker_data,
     picks_payload,
     research_payload,
+    resolve_symbol,
     stock_payload,
     universe_payload,
 )
@@ -64,6 +74,8 @@ from fintech_quant.reports.picker import (  # noqa: E402
 
 HEARTBEAT_SECONDS = 15.0
 HEADLINE_TTL_SECONDS = 120.0
+ALERT_SECONDS = 60.0
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 class DeskState:
@@ -93,6 +105,7 @@ class DeskState:
         self.picker_data: PickerData | None = None
         self.picker_mtime = 0
         self.pruned_on: date | None = None
+        self.my_stocks = demo_my_stocks(self.picker()) if self.demo else MyStocks(args.my_stocks)
         self.refresh(force=True)
         self.prune_cache()
 
@@ -197,6 +210,45 @@ class DeskState:
         if self.demo:
             return json.loads(DEMO_PAYLOAD_PATH.read_text(encoding="utf-8"))
         return factor_library_payload(self.args.factor_lab)
+
+    def resolve_stock(self, query: str) -> tuple[str, str] | None:
+        """(symbol, name) of any A-share or exchange-traded fund, or None."""
+        data = self.picker()
+        symbol = resolve_symbol(data, query)
+        if symbol:
+            return symbol, data.names.get(symbol, "")
+        if self.live is None:
+            return None
+        fund = fund_symbol(query)
+        if fund:
+            quote = self.my_stocks.quotes([fund]).get(fund)
+            return (fund, str(quote["name"])) if quote else None
+        symbol = resolve_any(self.live, query)
+        return (symbol, self.live.all_shares()[symbol]) if symbol else None
+
+    def my_payload(self) -> dict[str, object]:
+        try:
+            states = {str(row["symbol"]): str(row["state"]) for row in self.picker().screen_results}
+        except Exception:  # signals are optional here
+            states = {}
+        return self.my_stocks.payload(states)
+
+    def my_change(self, action: str, body: dict[str, object]) -> dict[str, object]:
+        query = str(body.get("query") or "")
+        try:
+            if action == "remove":
+                self.my_stocks.remove(query)
+                return {"ok": True}
+            known = next((i for i in self.my_stocks.items() if i["symbol"] == query), None)
+            found = (query, str(known.get("name", ""))) if known else self.resolve_stock(query)
+            if found is None:
+                return {"error": f"没有找到：{query}"}
+            self.my_stocks.save(*found, body)
+            return {"ok": True, "symbol": found[0]}
+        except ValueError as exc:
+            return {"error": str(exc)}
+        except Exception as exc:
+            return {"error": f"没有保存：{type(exc).__name__}"}
 
     def premarket_context(
         self, *, refresh: bool = False, wait: bool = False, phase: str | None = None
@@ -421,6 +473,12 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
             elif path == "/factors":
                 body = render_factor_library_html(state.factor_library(), nav=nav_html(path))
                 self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/my":
+                body = render_my_stocks_html(None, nav=nav_html(path), live=True)
+                self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+            elif path == "/api/my":
+                if self._local_only():
+                    self._json(state.my_payload())
             elif path == "/api/snapshot":
                 with state.lock:
                     body = json.dumps(state.snapshot, ensure_ascii=False).encode("utf-8")
@@ -482,6 +540,10 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
+            if path in ("/api/my/save", "/api/my/remove"):
+                if self._local_only():
+                    self._my_change(path.rsplit("/", 1)[1])
+                return
             if path == "/api/events_llm":
                 if state.demo:
                     self._json({"error": "Demo 模式不调用外部 LLM API"})
@@ -514,6 +576,30 @@ def make_handler(state: DeskState) -> type[BaseHTTPRequestHandler]:
             except Exception as exc:  # LLM/network failures are reported, not fatal
                 payload = {"error": f"Jev 调用失败：{type(exc).__name__}: {str(exc)[:200]}"}
             self._json(payload)
+
+        def _local_only(self) -> bool:
+            """Personal data answers only pages this machine opened under its own name, which
+            stops other websites from reaching it through the browser."""
+            host = urlsplit(f"//{self.headers.get('Host', '')}").hostname
+            origin = self.headers.get("Origin")
+            if host in LOCAL_HOSTS and (origin is None or urlsplit(origin).hostname in LOCAL_HOSTS):
+                return True
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return False
+
+        def _my_change(self, action: str) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            if self.headers.get_content_type() != "application/json" or not 0 < length <= 4096:
+                self.send_error(HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                body = json.loads(self.rfile.read(length))
+            except ValueError:
+                body = None
+            if not isinstance(body, dict):
+                self.send_error(HTTPStatus.BAD_REQUEST)
+                return
+            self._json(state.my_change(action, body))
 
         def _query(self) -> str:
             return parse_qs(urlsplit(self.path).query).get("q", [""])[0]
@@ -570,6 +656,18 @@ def watch(state: DeskState, interval: float, stop: threading.Event) -> None:
             print(f"desk refresh skipped: {exc}", file=sys.stderr, flush=True)
 
 
+def watch_alerts(state: DeskState, stop: threading.Event) -> None:
+    """Once a minute during trading hours, compare prices with the user's own alerts."""
+    while not stop.wait(ALERT_SECONDS):
+        try:
+            now = shanghai_now()
+            if market_open(now):
+                for hit in state.my_stocks.check_alerts(now):
+                    notify(alert_text(hit))
+        except Exception as exc:  # retried on the next minute
+            print(f"alert check skipped: {exc}", file=sys.stderr, flush=True)
+
+
 def load_env_file(path: Path) -> list[str]:
     """Load KEY=VALUE lines from a local .env without overriding the real environment."""
     if not path.is_file():
@@ -598,7 +696,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Defaults are anchored at the project root, so the desk finds the canonical artifacts
     whatever directory it is started from."""
     parser = argparse.ArgumentParser(
-        description="Serve the read-only workbench: picker, factor library, paper validation."
+        description="Serve the workbench: picker, own stocks, factor library, paper validation."
     )
     parser.add_argument(
         "--cycle-root", type=Path, default=ROOT / "outputs/paper_trading/csi300_baseline/cycles"
@@ -639,6 +737,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=ROOT / "outputs/premarket",
         help="Directory holding pre-market briefs (<date>/brief.json and optional auction.json).",
+    )
+    parser.add_argument(
+        "--my-stocks",
+        type=Path,
+        default=ROOT / "data/personal/my_stocks.json",
+        help="The user's own watchlist, holdings and alerts (local, git-ignored).",
     )
     parser.add_argument("--quotes", type=Path, default=None, help="Realtime quote CSV to watch.")
     parser.add_argument("--live-quotes", action="store_true", help="Poll AkShare spot quotes.")
@@ -707,12 +811,14 @@ def main() -> int:
         state = DeskState(args)
         stop = threading.Event()
         threading.Thread(target=watch, args=(state, args.poll, stop), daemon=True).start()
+        if not args.demo:
+            threading.Thread(target=watch_alerts, args=(state, stop), daemon=True).start()
         server = ThreadingHTTPServer((args.host, args.port), make_handler(state))
         server.daemon_threads = True
         mode_tag = " [DEMO]" if args.demo else ""
         print(
             f"workbench on http://{args.host}:{args.port} "
-            f"(/ picker, /factors, /validation) as_of={state.snapshot.get('as_of')}{mode_tag}",
+            f"(/ picker, /my, /factors, /validation) as_of={state.snapshot.get('as_of')}{mode_tag}",
             flush=True,
         )
         try:

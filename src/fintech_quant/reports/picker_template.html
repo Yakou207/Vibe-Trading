@@ -981,7 +981,7 @@ __BASE_JS__
       <div class="note">${v2Projected}${esc(v2.label)}${v2.stale ? `；快照日期 ${esc(v2.as_of)}，不是今日` : ""}。分位为沪深 300 截面排名（0–100），类别条为各类别的截面分位，类别名旁为训练期 ICIR 权重；缺失因子按中性 0 处理并降低覆盖率。方向按训练期 ICIR 对齐${v2.inverted && v2.inverted.length ? `，以下因子取负（数值越低排名越高）：${esc(v2.inverted.join("、"))}` : ""}。</div>` : "";
     const zone = a.zone ? `共振区 ${num(a.zone.bottom)}–${num(a.zone.top)}` : "无共振区";
     $("stock").innerHTML = `
-      <div class="stock-head"><span class="name">${esc(s.name)}</span><span class="muted">${esc(s.symbol)}</span>
+      <div class="stock-head"><span class="name">${esc(s.name)}</span><span class="muted">${esc(s.symbol)}</span><span id="follow"></span>
         <span class="px">${num(a.close)}</span><span class="muted">截至 ${esc(s.as_of)}${s.provisional ? "（盘中）" : ""} · ${s.mode === "live" ? `<span class="badge">实时分析 · 前复权 · ${esc(s.price_source)} · 抓取于 ${esc(String(s.fetched_at || "").slice(11, 16))}（上海）</span>` : `<span class="badge">交易池 · 时点数据（实时抓取失败）</span> 筛选排名 ${s.rank ?? "—"}/${s.rank_of}`}</span></div>
       <div class="verdict ${esc(v.level)}"><div class="head">${esc(v.headline)}</div>
         <ul>${[...(a.state === "trigger" ? [`参考止损 ${num(a.stop)}（${pct(a.stop_pct)}），至前高约 ${num(a.reward_r, 1)}R`] : []), `${zone}`, ...v.notes].map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
@@ -998,8 +998,27 @@ __BASE_JS__
       <div class="section-head" style="margin-top:16px"><h2>交易池参考</h2><span class="right">截至 ${esc(pc.as_of)} 收盘 · 时点数据 · 计数策略按此执行</span></div>
       <div style="font-size:12px;line-height:1.9">筛选排名 ${pc.rank ?? "—"}/${pc.rank_of} · 形态：${esc(pc.headline || "")}<br>计数多因子分 ${pc.baseline ? `${num(pc.baseline.total, 1)} 分 · 置信 ${num(pc.baseline.confidence)} · ${pc.baseline_pass ? "通过 70/0.8 门槛" : "未过门槛"}` : "—"}${(pc.market_warnings || []).length ? `<br>风险提示：${esc(pc.market_warnings.join("；"))}` : ""}</div>` : ""}${v2Section}`;
     current = s;
+    renderFollow(s.symbol);
     document.querySelectorAll(".chart-tabs button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
     setView(view);
+  }
+
+  let mine = null; // symbols on the 我的 page; null while unknown or in the static demo
+  async function renderFollow(symbol) {
+    try {
+      if (!mine) mine = new Set((await getJSON("/api/my")).stocks.map((r) => r.symbol));
+    } catch (_) { return; }
+    const el = $("follow");
+    if (!el || !current || current.symbol !== symbol) return;
+    if (mine.has(symbol)) { el.innerHTML = '<a class="btn" href="/my">已在自选</a>'; return; }
+    el.innerHTML = '<button type="button" class="btn">加入自选</button>';
+    el.firstChild.addEventListener("click", async (ev) => {
+      ev.target.disabled = true;
+      const r = await getJSON("/api/my/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: symbol }) }).catch((e) => ({ error: e.message }));
+      if (r.error) { ev.target.disabled = false; ev.target.textContent = "没有加入，再试一次"; return; }
+      mine.add(symbol);
+      renderFollow(symbol);
+    });
   }
 
   function setView(v) {

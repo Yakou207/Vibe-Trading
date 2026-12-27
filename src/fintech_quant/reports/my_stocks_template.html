@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+__HEAD__
+<style>
+.add { display: flex; gap: 10px; margin-bottom: 14px; }
+.add .field { flex: 1; font-size: 16px; padding: 12px 16px; background: var(--surface-1); }
+.add .btn { font-size: 15px; padding: 0 24px; }
+.message { margin: 0 0 14px; }
+.stock-name { font-weight: 600; color: var(--text-primary); text-decoration: none; }
+a.stock-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sub { font-size: 12px; color: var(--text-muted); }
+.tile .sub { margin-top: 2px; }
+.hit { color: var(--text-primary); font-weight: 600; }
+.hits { display: grid; gap: 8px; }
+.hits > div { display: flex; align-items: center; gap: 12px; }
+.hits .btn { margin-left: auto; }
+td .btn { padding: 5px 10px; }
+.actions { text-align: right; width: 1%; }
+dialog { width: min(440px, calc(100vw - 24px)); padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); color: var(--text-primary); }
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog h2 { margin-bottom: 16px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fields label { display: grid; gap: 5px; font-size: 12px; color: var(--text-muted); }
+.fields .wide { grid-column: 1 / -1; }
+.buttons { display: flex; gap: 8px; margin-top: 18px; }
+.buttons .remove { margin-right: auto; }
+.error { margin: 12px 0 0; color: var(--critical); font-size: 13px; }
+@media (max-width: 560px) { .opt { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  __HEADER__
+  <main>
+    <form class="add" id="add" autocomplete="off">
+      <input class="field" id="query" list="universe" placeholder="输入代码或名称加入自选，例如 600519、510300" aria-label="股票或 ETF 的代码或名称">
+      <datalist id="universe"></datalist>
+      <button type="submit" class="btn primary">加入</button>
+    </form>
+    <p class="message" id="message" role="status" hidden></p>
+
+    <section class="panel section" id="hits-panel" hidden>
+      <div class="section-head"><h2>已到价</h2></div>
+      <div class="hits" id="hits"></div>
+    </section>
+
+    <section class="panel section" id="held-panel" hidden>
+      <div class="section-head"><h2>持仓</h2></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="table-scroll" style="margin-top:14px"><table id="held"></table></div>
+      <p class="note">今日盈亏按昨收价计算，今天新买的部分会有偏差。市值和盈亏没有扣手续费和税。</p>
+    </section>
+
+    <section class="panel section">
+      <div class="section-head"><h2>自选</h2></div>
+      <div class="table-scroll"><table id="watched"></table></div>
+      <div class="empty" id="empty" hidden>还没有自选。在上面输入代码或名称就能加入。</div>
+    </section>
+    <p class="note">只做记录和提醒，不下单，也不影响任何策略。数据只存在这台电脑上，不会上传。交易时间内每分钟检查一次提醒价，到价后弹出系统通知（目前支持 macOS）。</p>
+  </main>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form method="dialog" id="edit-form">
+    <h2 id="editor-title"></h2>
+    <div class="fields">
+      <label>持股数（没有就留空）<input class="field" name="shares" inputmode="numeric"></label>
+      <label>成本价<input class="field" name="cost" inputmode="decimal"></label>
+      <label>涨到这个价提醒<input class="field" name="above" inputmode="decimal"></label>
+      <label>跌到这个价提醒<input class="field" name="below" inputmode="decimal"></label>
+      <label class="wide">备注<input class="field" name="note" maxlength="200"></label>
+    </div>
+    <p class="error" id="edit-error" role="alert" hidden></p>
+    <div class="buttons">
+      <button type="button" class="btn remove" id="remove">删除</button>
+      <button type="button" class="btn" id="cancel">取消</button>
+      <button type="submit" class="btn primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="application/json" id="my-data">__MY_DATA__</script>
+<script>
+__BASE_JS__
+</script>
+<script>
+(() => {
+  "use strict";
+  const { $, esc, signedPct, direction } = VD;
+  const LIVE = __MY_LIVE__;
+  const STATE = { trigger: "触发", setup: "观察", leader_weak_base: "强势，平台弱", leader_no_base: "强势，无平台", avoid: "回避" };
+  const FIELDS = ["shares", "cost", "above", "below", "note"];
+  let data = JSON.parse($("my-data").textContent);
+  let editing = null;
+
+  const price = (v) => v == null ? "—" : Number(v).toFixed(Math.abs(v * 100 - Math.round(v * 100)) < 1e-6 ? 2 : 3);
+  const money = (v) => v == null ? "—" : Math.round(v).toLocaleString("zh-CN");
+  const gain = (v) => v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v)).toLocaleString("zh-CN")}`;
+  const colored = (v, text) => `<span class="${direction(v)}">${text}</span>`;
+
+  function stockCell(s) {
+    const name = esc(s.name || s.symbol);
+    const link = s.fund ? `<span class="stock-name">${name}</span>` : `<a class="stock-name" href="${LIVE ? "/" : "./index.html"}#${esc(s.symbol)}">${name}</a>`;
+    return `<td>${link}<div class="sub">${esc(s.symbol)}${s.note ? `<span class="opt"> · ${esc(s.note)}</span>` : ""}</div></td>`;
+  }
+  const alertCell = (s) => {
+    const parts = [["above", "涨到"], ["below", "跌到"]].filter(([k]) => s[k] != null)
+      .map(([k, word]) => `<div class="${s[`${k}_hit`] ? "hit" : ""}">${word} ${price(s[k])}${s[`${k}_hit`] ? "，已到" : ""}</div>`);
+    return `<td class="opt">${parts.join("") || '<span class="muted">—</span>'}</td>`;
+  };
+  const quoteCells = (s) => `<td class="num">${price(s.price)}</td><td class="num">${colored(s.change, signedPct(s.change))}</td>`;
+  const editCell = (s) => `<td class="actions"><button type="button" class="btn" data-edit="${esc(s.symbol)}" aria-label="编辑 ${esc(s.name || s.symbol)}">编辑</button></td>`;
+
+  function render() {
+    if (!data) return;
+    $("meta").textContent = data.quote_time ? `行情时间 ${data.quote_time}` : "";
+    const held = data.stocks.filter((s) => s.shares).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+    const watched = data.stocks.filter((s) => !s.shares);
+
+    const hits = data.stocks.flatMap((s) => ["above", "below"].filter((k) => s[`${k}_hit`]).map((k) => [s, k]));
+    $("hits-panel").hidden = !hits.length;
+    $("hits").innerHTML = hits.map(([s, k]) => `<div><span><b>${esc(s.name || s.symbol)}</b> ${k === "above" ? "涨到" : "跌到"} ${price(s[`${k}_hit`].price)} <span class="muted">提醒价 ${price(s[k])}，${esc(s[`${k}_hit`].time)}</span></span><button type="button" class="btn" data-rearm="${esc(s.symbol)}">重新开启提醒</button></div>`).join("");
+
+    $("held-panel").hidden = !held.length;
+    const t = data.summary;
+    $("tiles").innerHTML = t ? [
+      ["持仓市值", money(t.value), t.unpriced ? `${t.unpriced} 只没有行情，未计入` : ""],
+      ["今日盈亏", colored(t.day_profit, gain(t.day_profit)), signedPct(t.day_pct)],
+      ["浮动盈亏", colored(t.profit, gain(t.profit)), signedPct(t.profit_pct)],
+    ].map(([l, v, sub]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="sub">${sub}</div></div>`).join("") : "";
+    $("held").innerHTML = `<thead><tr><th>股票</th><th class="num">现价</th><th class="num">今日</th><th class="num opt">持股 / 成本</th><th class="num opt">市值 / 占比</th><th class="num">浮动盈亏</th><th class="opt">提醒</th><th></th></tr></thead><tbody>${held.map((s) =>
+      `<tr>${stockCell(s)}${quoteCells(s)}<td class="num opt">${s.shares.toLocaleString("zh-CN")}<div class="sub">${price(s.cost)}</div></td><td class="num opt">${money(s.value)}<div class="sub">${s.weight == null ? "—" : `${(s.weight * 100).toFixed(1)}%`}</div></td><td class="num">${colored(s.profit, gain(s.profit))}<div class="sub">${signedPct(s.profit_pct)}</div></td>${alertCell(s)}${editCell(s)}</tr>`).join("")}</tbody>`;
+
+    $("empty").hidden = watched.length > 0;
+    $("watched").hidden = !watched.length;
+    $("watched").innerHTML = `<thead><tr><th>股票</th><th class="num">现价</th><th class="num">今日</th><th class="opt">选股信号</th><th class="opt">提醒</th><th></th></tr></thead><tbody>${watched.map((s) =>
+      `<tr>${stockCell(s)}${quoteCells(s)}<td class="opt">${s.state ? esc(STATE[s.state] || s.state) : '<span class="muted">—</span>'}</td>${alertCell(s)}${editCell(s)}</tr>`).join("")}</tbody>`;
+    if (data.error) say(data.error);
+  }
+
+  function say(text) { $("message").textContent = text; $("message").hidden = !text; }
+
+  async function send(path, body) {
+    if (!LIVE) return { error: "演示页不保存修改，在本机运行后就能使用" };
+    try { return await VD.request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch (e) { return { error: `请求失败：${e.message}` }; }
+  }
+
+  async function load() {
+    try {
+      const next = await VD.request("/api/my");
+      if (next.stocks) { data = next; say(""); render(); } else say(next.error);
+    } catch (e) { say(`请求失败：${e.message}`); }
+  }
+
+  $("add").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const query = $("query").value.trim();
+    if (!query) return;
+    say("");
+    const r = await send("/api/my/save", { query });
+    if (r.error) { say(r.error); return; }
+    $("query").value = "";
+    await load();
+    openEditor(r.symbol);
+  });
+
+  function openEditor(symbol) {
+    const s = data.stocks.find((x) => x.symbol === symbol);
+    if (!s) return;
+    editing = symbol;
+    $("editor-title").textContent = `${s.name || ""} ${s.symbol}`;
+    for (const k of FIELDS) $("edit-form").elements[k].value = s[k] ?? "";
+    $("edit-error").hidden = true;
+    $("editor").showModal();
+  }
+  const fail = (text) => { $("edit-error").textContent = text; $("edit-error").hidden = false; };
+
+  $("edit-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = { query: editing };
+    for (const k of FIELDS) body[k] = $("edit-form").elements[k].value.trim();
+    const r = await send("/api/my/save", body);
+    if (r.error) { fail(r.error); return; }
+    $("editor").close();
+    load();
+  });
+  $("cancel").addEventListener("click", () => $("editor").close());
+  $("remove").addEventListener("click", async () => {
+    if (!confirm("删除后，这只股票的持股数、成本和提醒都会一起删掉。确定删除吗？")) return;
+    const r = await send("/api/my/remove", { query: editing });
+    if (r.error) { fail(r.error); return; }
+    $("editor").close();
+    load();
+  });
+  document.addEventListener("click", async (ev) => {
+    const edit = ev.target.closest("[data-edit]"), rearm = ev.target.closest("[data-rearm]");
+    if (edit) openEditor(edit.dataset.edit);
+    if (rearm) {
+      const r = await send("/api/my/save", { query: rearm.dataset.rearm, rearm: true });
+      if (r.error) say(r.error); else load();
+    }
+  });
+
+  render();
+  if (LIVE) {
+    load();
+    setInterval(() => { if (!document.hidden && !$("editor").open) load(); }, 30000);
+    VD.request("/api/universe").then((rows) => {
+      $("universe").innerHTML = rows.map((r) => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join("");
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
