@@ -40,6 +40,29 @@ FACTOR_NAMES = {
     "pv_flow_signal": "量价资金代理",
     "cmf": "Chaikin 资金流",
     "obv_momentum": "OBV 动量",
+    "alpha_001": "Alpha 1：近 5 日高点的位置",
+    "alpha_002": "Alpha 2：量变与日内涨幅背离",
+    "alpha_003": "Alpha 3：开盘价与成交量背离",
+    "alpha_004": "Alpha 4：低价位的时序排名",
+    "alpha_006": "Alpha 6：开盘价与量负相关",
+    "alpha_007": "Alpha 7：放量时的 7 日反转",
+    "alpha_013": "Alpha 13：收盘价与量反向变动",
+    "alpha_014": "Alpha 14：收益变化乘开盘价与量相关",
+    "alpha_015": "Alpha 15：高价与量短期背离",
+    "alpha_016": "Alpha 16：高价与量反向变动",
+    "alpha_019": "Alpha 19：7 日反转乘年度强度",
+    "alpha_026": "Alpha 26：量价时序排名背离",
+    "alpha_030": "Alpha 30：连涨连跌与缩量",
+    "alpha_033": "Alpha 33：开盘价高于收盘价",
+    "alpha_035": "Alpha 35：量升、价位和收益靠后",
+    "alpha_038": "Alpha 38：高位且当日收涨",
+    "alpha_043": "Alpha 43：放量后的 7 日回落",
+    "alpha_044": "Alpha 44：最高价与量排名背离",
+    "alpha_053": "Alpha 53：收盘位置的 9 日变化",
+    "alpha_054": "Alpha 54：收盘位置与开收比",
+    "alpha_055": "Alpha 55：价格位置与量背离",
+    "alpha_060": "Alpha 60：日内资金流与高点位置",
+    "alpha_101": "Alpha 101：日内涨跌占振幅",
 }
 CATEGORY_NAMES = {
     "momentum": "动量",
@@ -49,6 +72,7 @@ CATEGORY_NAMES = {
     "value": "估值",
     "quality": "质量",
     "technical": "技术",
+    "alpha101": "Alpha101",
 }
 
 

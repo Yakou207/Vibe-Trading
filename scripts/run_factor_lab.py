@@ -32,10 +32,11 @@ for path in (SRC, ROOT / "scripts"):
 
 from analyze_backtest_attribution import load_industries  # noqa: E402
 from fintech_quant.clock import shanghai_today  # noqa: E402
+from fintech_quant.research.alpha101 import ALPHA101  # noqa: E402
 from fintech_quant.research.factor_lab import FACTORS, run_study  # noqa: E402
 
-MAIN = Path("/Users/yakou/Desktop/Vibe-Trading")
-FEATURE_COLUMNS = ["symbol", "trade_date", "open", "close", "volume", "amount", "rsi14",
+MAIN = ROOT
+FEATURE_COLUMNS = ["symbol", "trade_date", "open", "high", "low", "close", "volume", "amount", "rsi14",
                    "macd_hist", "ma20", "ma60", "ma250"]
 FUNDAMENTAL_COLUMNS = ["pe", "pb", "roe", "growth"]
 FLOW_COLUMNS = ["price_volume_flow_signal", "cmf", "obv_momentum"]
@@ -59,7 +60,7 @@ def main() -> int:
     parser.add_argument("--stress-window", nargs=2, default=["2024-09-15", "2024-10-31"],
                         help="hold-out window removed in the combined-signal sensitivity view")
     parser.add_argument("--output-json",
-                        default=str(MAIN / "outputs/research/factor_lab/factor_lab.json"))
+                        default=str(MAIN / "outputs/research/factor_lab/factor_lab_alpha101.json"))
     parser.add_argument("--report",
                         default=str(ROOT / f"docs/research/{shanghai_today():%Y-%m-%d}-factor-lab.md"))
     args = parser.parse_args()
@@ -70,7 +71,7 @@ def main() -> int:
 
     study = run_study(panel, universe, industry, log_mcap, args.train_end, args.holdout_start,
                       primary_horizon=args.primary_horizon, ridge_penalty=args.ridge_penalty,
-                      stress_window=tuple(args.stress_window))
+                      stress_window=tuple(args.stress_window), extra=ALPHA101)
     study["inputs"] = input_refs(inputs, Path(args.pipeline_state), Path(args.industry_cache))
     study["settings"] = {
         "winsorize": "median +/- 3 x 1.4826 x MAD",

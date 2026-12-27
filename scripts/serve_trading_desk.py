@@ -715,7 +715,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--factor-lab",
         type=Path,
-        default=ROOT / "outputs/research/factor_lab/factor_lab.json",
+        default=ROOT / "outputs/research/factor_lab/factor_lab_alpha101.json",
         help="Factor study shown on /factors (written by run_factor_lab.py).",
     )
     parser.add_argument("--state", type=Path, default=_default_state())
