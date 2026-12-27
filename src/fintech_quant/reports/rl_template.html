@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+__HEAD__
+<style>
+.summary .tiles { margin-top: 14px; }
+.period { display: inline-block; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: start; }
+.legend { margin-bottom: 6px; }
+.section > p { margin: 0 0 12px; line-height: 1.7; max-width: 78ch; }
+.section > .note { margin: 10px 0 0; }
+.gates, .how { list-style: none; margin: 0; padding: 0; }
+.gates li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--grid); }
+.gates li:last-child { border-bottom: 0; }
+.gates small { grid-column: 1; color: var(--text-muted); font-size: 12px; }
+.gates .badge { grid-column: 2; grid-row: 1 / 3; }
+.how li { padding: 8px 0; line-height: 1.7; }
+.how b { display: inline-block; min-width: 5em; }
+pre { margin: 0; padding: 12px 14px; overflow-x: auto; border-radius: 8px; background: var(--surface-2); font: 12px/1.6 var(--mono); }
+@media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  __HEADER__
+  <main>
+    <section class="panel section summary">
+      <p class="lead" id="lead"></p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <div class="cols">
+      <section class="panel section">
+        <div class="section-head"><h2>沪深 300 上的样本外结果</h2></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>训练轮数</th><th>测试期间</th><th class="num">模型收益</th><th class="num">沪深 300</th><th class="num">持仓占比</th></tr></thead>
+          <tbody id="runs"></tbody>
+        </table></div>
+        <p class="note">每一段都先用前两年训练，再在后一年测试。持仓占比是“每只股票每一天”里真正持有的比例。沪深 300 不含分红。</p>
+      </section>
+      <section class="panel section">
+        <div class="section-head"><h2>换一个随机种子，结果差很多</h2></div>
+        <div class="legend" id="seed-legend"></div>
+        <div id="seeds"></div>
+        <p class="note" id="seed-note"></p>
+      </section>
+      <section class="panel section">
+        <div class="section-head"><h2>重新启用前要满足的条件</h2></div>
+        <ul class="gates" id="gates"></ul>
+      </section>
+      <section class="panel section">
+        <div class="section-head"><h2>它是怎么工作的</h2></div>
+        <ul class="how">
+          <li><b>看什么</b>每只股票当天的涨跌、均线、RSI、MACD、波动率、估值、资金流和多因子打分，共 25 项。</li>
+          <li><b>做什么</b>每天对每只股票选一个动作：买入、卖出或不动。</li>
+          <li><b>怎么打分</b>持有时，得分是比沪深 300 多赚的部分，减去换仓成本和回撤惩罚；空仓得 0 分。</li>
+        </ul>
+        <p class="note">空仓固定得 0 分，持有却要扣成本和回撤，所以模型很容易学成“什么都不买”。这很可能是它几乎空仓的原因，还没有单独验证。</p>
+      </section>
+    </div>
+    <section class="panel section">
+      <div class="section-head"><h2>自己跑一次</h2></div>
+      <p>需要 PyTorch（<code>pip install torch</code>）和本机跑回测时生成的数据集。全部股票要跑比较久，可以先把 <code>--symbol ALL --episodes 5</code> 换成 <code>--symbol 600519.SH --episodes 1</code> 试跑，大约半分钟。跑完刷新页面就能看到结果。只做研究，不会影响任何买卖。</p>
+      <pre>python scripts/run_dqn_walk_forward.py \
+  --input outputs/csi300_research/hfq-lagfix-20261029/rl_state_dataset.jsonl \
+  --symbol ALL --episodes 5 --seed 7 --batch-size 256 --train-frequency 32 \
+  --transaction-cost 0.001 --drawdown-penalty 0.5 \
+  --run-id dqn-seed7 --output outputs/csi300_research/dqn-seed7/report.json</pre>
+    </section>
+  </main>
+</div>
+<script type="application/json" id="rl-data">__RL_DATA__</script>
+<script>
+__BASE_JS__
+</script>
+<script>
+(() => {
+  "use strict";
+  const { $, esc, signedPct, direction } = VD;
+  const { runs, stability } = JSON.parse($("rl-data").textContent);
+  const windows = runs.flatMap((r) => r.windows);
+  const invested = windows.map((w) => w.invested * 100);
+  const wins = windows.filter((w) => w.return > 0).length;
+  const means = stability.runs.map((r) => r.mean_return);
+  const beat = stability.runs.flatMap((r) => r.windows).filter((w) => w.return > w.hold_return);
+  const beatFalling = beat.every((w) => w.hold_return < 0);
+
+  $("lead").innerHTML = `强化学习<b>目前不参与任何买卖</b>。在沪深 300 上它几乎一直空仓，${windows.length} 段测试里只有 ${wins} 段赚钱；在科创板 30 只股票上，结果又主要取决于随机种子。`;
+  $("meta").textContent = "仅供研究";
+  $("tiles").innerHTML = [
+    ["状态", "已关闭"],
+    ["有盈利的测试段", `${wins} / ${windows.length}`],
+    ["持仓占比最高", `${Math.max(...invested).toFixed(1)}%`],
+    ["换种子后的平均收益", `${signedPct(Math.min(...means), 0)} 到 ${signedPct(Math.max(...means), 0)}`],
+  ].map(([l, v]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+
+  $("runs").innerHTML = runs.flatMap((r) => r.windows.map((w, i) => `<tr>
+    <td>${i ? "" : `${r.episodes} 轮<br><span class="muted">种子 ${r.seed}</span>`}</td><td><span class="period">${esc(w.start.slice(0, 7))}</span> <span class="period">至 ${esc(w.end.slice(0, 7))}</span></td>
+    <td class="num ${direction(w.return)}">${signedPct(w.return)}</td><td class="num">${signedPct(w.index_return, 1)}</td><td class="num">${(w.invested * 100).toFixed(1)}%</td></tr>`)).join("");
+
+  const COLORS = ["--s1", "--s2", "--s3"];
+  const seeds = [...new Set(stability.runs.map((r) => r.seed))];
+  const episodes = [...new Set(stability.runs.map((r) => r.episodes))];
+  $("seed-legend").innerHTML = seeds.map((s, i) => `<span style="--c: var(${COLORS[i]})">种子 ${s}</span>`).join("");
+  $("seeds").append(VD.chart(episodes.map((e) => `${e} 轮`), seeds.map((s, i) => ({
+    label: `种子 ${s}`, color: COLORS[i],
+    values: episodes.map((e) => stability.runs.find((r) => r.seed === s && r.episodes === e).mean_return),
+  })), { fmt: (v) => signedPct(v, 0), name: "不同种子和训练轮数的平均收益", width: Math.max(320, $("seeds").clientWidth), height: 220 }));
+  $("seed-note").textContent = `科创板 30 只股票，Q 学习，三段测试的平均收益。${stability.runs.length} 组设置共 ${stability.runs.length * 3} 段测试，有 ${beat.length} 段跑赢买入持有${beatFalling ? "，全部出现在股票池下跌的那一年" : ""}。训练更久也没有变稳。`;
+
+  $("gates").innerHTML = [
+    ["它依附的选股策略先通过验证", "强化学习只能调整时机和仓位，不能自己选股", "未达到"],
+    ["每一段样本外都跑赢沪深 300", "扣掉成本、加上风控之后", "未达到"],
+    ["换随机种子后结论一致", "现在差别很大", "未达到"],
+    ["两种实现的行为一致", "线性版本交易频繁，神经网络版本几乎空仓", "未查明"],
+    ["连续八周模拟盘", "前面都满足之后才开始", "未开始"],
+  ].map(([t, d, s]) => `<li><span>${t}</span><small>${d}</small><span class="badge ${s === "未达到" ? "bad" : ""}">${s}</span></li>`).join("");
+})();
+</script>
+</body>
+</html>

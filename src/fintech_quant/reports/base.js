@@ -15,6 +15,9 @@ const VD = (() => {
   const signedPct = (v, d = 2) => missing(v) ? "—" : `${signed(v * 100, d)}%`;
   const direction = (v) => missing(v) || Math.abs(v) < 5e-5 ? "" : v > 0 ? "up" : "down";
 
+  // On a phone the navigation scrolls sideways; keep the current page in view.
+  document.querySelector('.nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+
   const listeners = [];
   const onTheme = (fn) => listeners.push(fn);
   const label = () => { const b = $("theme-toggle"); if (b) b.textContent = root.dataset.theme === "dark" ? "浅色" : "深色"; };
