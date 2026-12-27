@@ -7,7 +7,13 @@ import pytest
 from fintech_quant.reports.page import nav_html, render_page
 
 REPORTS = Path(__file__).resolve().parents[1] / "src" / "fintech_quant" / "reports"
-TEMPLATES = ("picker_template.html", "factor_library_template.html", "desk_template.html")
+TEMPLATES = (
+    "picker_template.html",
+    "my_stocks_template.html",
+    "factor_library_template.html",
+    "experiments_template.html",
+    "desk_template.html",
+)
 
 
 @pytest.mark.parametrize("template", TEMPLATES)

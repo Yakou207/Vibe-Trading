@@ -1,9 +1,9 @@
-"""Build a self-contained static GitHub Pages demo site (picker, factor library, paper validation).
+"""Build a self-contained static GitHub Pages demo site (one file per workbench page).
 
 Uses strictly fictional sample tickers (``999001.SH``..``999010.SH``) from ``demo_fixtures`` and
 only numpy and pandas (needed by the picker's scoring imports), so GitHub Actions can publish an
-interactive preview without network access or API keys. The factor library is the exception: it
-shows the aggregate results of the real CSI 300 study, and its banner says so.
+interactive preview without network access or API keys. The factor library and the
+experiment register are the exceptions: they show real aggregate results, and their banners say so.
 """
 
 from __future__ import annotations
@@ -27,6 +27,10 @@ from fintech_quant.reports.demo_fixtures import (  # noqa: E402
     demo_research_payload,
 )
 from fintech_quant.reports.desk import build_desk_snapshot, render_desk_html  # noqa: E402
+from fintech_quant.reports.experiments import (  # noqa: E402
+    experiments_payload,
+    render_experiments_html,
+)
 from fintech_quant.reports.factor_library import (  # noqa: E402
     DEMO_PAYLOAD_PATH,
     render_factor_library_html,
@@ -61,6 +65,12 @@ DEMO_BANNER_HTML = _banner(
 FACTOR_BANNER_HTML = _banner(
     '沪深 300 真实因子研究结果，仅供研究，不构成任何投资建议 / '
     'Real CSI 300 factor study. Research only, not investment advice.'
+)
+
+
+EXPERIMENTS_BANNER_HTML = _banner(
+    '本项目真实做过的实验，仅供研究，不构成任何投资建议 / '
+    'Real experiments from this project. Research only, not investment advice.'
 )
 
 
@@ -201,11 +211,19 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
         label="factor library body",
     )
 
+    experiments_html = _replace_required(
+        render_experiments_html(experiments_payload(None), nav=nav_html("/experiments", static=True)),
+        "<body>",
+        f"<body>\n{EXPERIMENTS_BANNER_HTML}",
+        label="experiments body",
+    )
+
     written = []
     for name, text in (
         ("index.html", picker_html),
         ("my.html", my_html),
         ("factors.html", factors_html),
+        ("experiments.html", experiments_html),
         ("validation.html", desk_html),
         (".nojekyll", ""),
     ):
