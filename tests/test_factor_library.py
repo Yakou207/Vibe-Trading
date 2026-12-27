@@ -13,6 +13,7 @@ from fintech_quant.reports.factor_library import (
     render_factor_library_html,
     verdict,
 )
+from fintech_quant.research.alpha101 import ALPHA101
 from fintech_quant.research.factor_lab import FACTORS
 
 
@@ -31,8 +32,8 @@ def test_verdict(train_t: float, holdout_t: float, expected: str) -> None:
 
 
 def test_every_factor_and_category_has_a_chinese_name() -> None:
-    assert {f.name for f in FACTORS} == set(FACTOR_NAMES)
-    assert {f.category for f in FACTORS} == set(CATEGORY_NAMES)
+    assert {f.name for f in [*FACTORS, *ALPHA101]} == set(FACTOR_NAMES)
+    assert {f.category for f in [*FACTORS, *ALPHA101]} == set(CATEGORY_NAMES)
 
 
 def test_payload_reads_the_study_and_drops_local_paths(tmp_path: Path) -> None:

@@ -20,7 +20,7 @@ import math
 import warnings
 from dataclasses import dataclass
 from statistics import NormalDist
-from typing import Callable
+from typing import Callable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -122,8 +122,10 @@ FACTORS: list[FactorDefinition] = [
 ]
 
 
-def compute_factors(panel: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    return {f.name: f.compute(panel).astype(float) for f in FACTORS}
+def compute_factors(
+    panel: dict[str, pd.DataFrame], definitions: Sequence[FactorDefinition] = FACTORS
+) -> dict[str, pd.DataFrame]:
+    return {f.name: f.compute(panel).astype(float) for f in definitions}
 
 
 # ------------------------------------------------------------------ preprocessing
@@ -429,14 +431,19 @@ def run_study(
     primary_horizon: int = 5,
     ridge_penalty: float = 0.1,
     stress_window: tuple[str, str] | None = None,
+    extra: Sequence[FactorDefinition] = (),
 ) -> dict[str, object]:
     """Evaluate every factor and the two combined signals.
+
+    ``extra`` factors are evaluated and counted in the multiple-testing totals like the rest, but
+    the combined signals stay defined on ``FACTORS``.
 
     ``stress_window`` (inclusive dates) adds a hold-out view of the combined
     signals with that window removed, to show how much a single episode drives them.
     """
     calendar = universe.index
-    raw = compute_factors(panel)
+    definitions = [*FACTORS, *extra]
+    raw = compute_factors({**panel, "member": universe}, definitions)
     factors = preprocess_factors(raw, industry, log_mcap, universe)
     forwards = {h: forward_open_returns(panel["open"].reindex_like(universe), h)
                 for h in sorted(set(horizons) | {1, 20})}
@@ -447,7 +454,7 @@ def run_study(
     }
     member_cells = int(universe.to_numpy().sum())
     evaluations = {}
-    for definition in FACTORS:
+    for definition in definitions:
         frame = factors[definition.name]
         evaluations[definition.name] = {
             "category": definition.category,
@@ -457,8 +464,8 @@ def run_study(
         }
 
     key = str(primary_horizon)
-    selected = [n for n, e in evaluations.items()
-                if (e["train"]["rank_ic"][key]["icir"] or 0) > 0]
+    base = {f.name: factors[f.name] for f in FACTORS}
+    selected = [n for n in base if (evaluations[n]["train"]["rank_ic"][key]["icir"] or 0) > 0]
     combos = {}
     if selected:
         combos["equal_weight"] = {
@@ -470,7 +477,7 @@ def run_study(
     while f"{year}{holdout_start[4:]}" <= calendar[-1]:
         refit_dates.append(f"{year}{holdout_start[4:]}")
         year += 1
-    ridge, fits = ridge_signal(factors, forwards[primary_horizon], primary_horizon,
+    ridge, fits = ridge_signal(base, forwards[primary_horizon], primary_horizon,
                                refit_dates, ridge_penalty)
     combos["ridge"] = {
         "penalty": ridge_penalty,
@@ -489,7 +496,7 @@ def run_study(
                 **evaluate_signal(signal, forwards, {"holdout": {h: kept for h in forwards}})["holdout"],
             }
 
-    n_tests = len(FACTORS) * len(horizons)
+    n_tests = len(definitions) * len(horizons)
     threshold = bonferroni_t_threshold(n_tests)
     train_t = [e["train"]["rank_ic"][str(h)]["t_stat_nonoverlap"]
                for e in evaluations.values() for h in horizons]
@@ -510,7 +517,7 @@ def run_study(
         "horizons": list(horizons),
         "primary_horizon": primary_horizon,
         "multiple_testing": {
-            "factors_tested": len(FACTORS),
+            "factors_tested": len(definitions),
             "horizons_tested": len(horizons),
             "tests": n_tests,
             "bonferroni_t_threshold_5pct": threshold,

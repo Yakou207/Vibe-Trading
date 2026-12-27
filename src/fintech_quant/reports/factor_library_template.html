@@ -128,8 +128,9 @@ __BASE_JS__
   function renderSummary() {
     const count = (v) => data.factors.filter((f) => f.verdict[state.h] === v).length;
     const strong = data.factors.filter((f) => f.verdict[state.h] === "confirmed").sort((a, b) => Math.abs(at(b, "holdout").t) - Math.abs(at(a, "holdout").t));
-    const names = strong.map((f) => f.name).join("、");
-    $("lead").innerHTML = `预测未来 ${state.h} 个交易日时，${data.factors.length} 个因子里有 <b>${strong.length} 个</b>在训练期和样本外都显著${names ? `：${esc(names)}` : ""}。`;
+    const strict = strong.filter((f) => Math.abs(at(f, "train").t) >= data.bonferroni_t).length;
+    const names = strong.slice(0, 3).map((f) => f.name).join("、") + (strong.length > 3 ? "等" : "");
+    $("lead").innerHTML = `预测未来 ${state.h} 个交易日时，${data.factors.length} 个因子里有 <b>${strong.length} 个</b>在训练期和样本外都显著${names ? `：${esc(names)}` : ""}。一次检验这么多因子，总有一些是碰巧；其中 ${strict} 个在训练期还过了更严格的多重检验门槛（t 值 ${data.bonferroni_t.toFixed(1)}）。${state.h === "1" ? "按 1 日预测操作要天天换仓，手续费和滑点会吃掉很大一部分，这里都没有扣。" : ""}`;
     $("tiles").innerHTML = [
       [count("confirmed"), "两段都显著"], [count("faded"), "样本外变弱"],
       [count("flipped"), "方向反转"], [count("weak"), "训练期不显著"],
@@ -201,13 +202,14 @@ __BASE_JS__
         const all = c.samples.holdout.horizons[state.h], ex = c.samples.holdout_ex_window.horizons[state.h];
         return `<tr><td>${esc(c.name)}</td><td class="num">${num(all.ic, 3)}</td><td class="num">${num(all.t, 2)}</td><td class="num">${pct(all.long_short)}</td><td class="num">${pct(ex.long_short)}</td></tr>`;
       }).join("") + "</tbody>";
-    $("combined-note").textContent = "最后一列去掉 2024-09-15 至 10-31 的急涨行情再算多空收益，看结果是否只靠这一段。";
+    $("combined-note").textContent = "两种合成都只用最初的 27 个因子，不含 Alpha101。最后一列去掉 2024-09-15 至 10-31 的急涨行情再算多空收益，看结果是否只靠这一段。";
   }
 
   function renderGuide() {
     $("guide").innerHTML = [
       ["Rank IC", "当天因子排名和之后收益排名的相关系数。日频选股里绝对值到 0.03 就算有用。"],
       ["t 值", `衡量结果是不是运气，本页以绝对值 ${data.significant_t} 为“显著”。这次一共做了 ${data.tests} 次检验，更严格的多重检验门槛是 ${data.bonferroni_t.toFixed(2)}。`],
+      ["Alpha101", "WorldQuant 公开的 101 个量价公式。这里收录了只用日线开高低收和成交量、且不受复权价格单位影响的 23 个，按这条规则全部收录，没有按表现挑选。"],
       ["训练期 / 样本外", `训练期到 ${data.split.train_end}，样本外从 ${data.split.holdout_start} 到 ${data.calendar.last}。样本外结果已经看过，按它挑出来的因子需要新的数据再验证。`],
       ["范围和口径", "沪深 300 历史成分股，已去掉行业和市值影响；T 日收盘出信号，T+1 开盘成交；没有扣除手续费和滑点。这是研究结果，不构成投资建议。"],
     ].map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("");
