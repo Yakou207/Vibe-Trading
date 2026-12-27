@@ -9,7 +9,6 @@ shows the aggregate results of the real CSI 300 study, and its banner says so.
 from __future__ import annotations
 
 import argparse
-import html
 import json
 import sys
 import tempfile
@@ -31,15 +30,13 @@ from fintech_quant.reports.factor_library import (  # noqa: E402
     DEMO_PAYLOAD_PATH,
     render_factor_library_html,
 )
-from fintech_quant.reports.nav import nav_html  # noqa: E402
+from fintech_quant.reports.page import nav_html, render_page  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     load_picker_data,
     picks_payload,
     stock_payload,
     universe_payload,
 )
-
-PICKER_TEMPLATE = SRC / "fintech_quant" / "reports" / "picker_template.html"
 
 
 def _banner(notice: str) -> str:
@@ -166,11 +163,10 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
             "jev": jev_map,
         }
 
-        picker_html = PICKER_TEMPLATE.read_text(encoding="utf-8").replace(
-            "__PICKER_TITLE__", html.escape(f"选股 Demo · {picker_data.as_of}")
-        )
-        picker_html = _replace_required(
-            picker_html, "__NAV__", nav_html("/", static=True), label="picker nav"
+        picker_html = render_page(
+            "picker_template.html",
+            title=f"选股 Demo · {picker_data.as_of}",
+            nav=nav_html("/", static=True),
         )
         picker_html = _replace_required(
             picker_html, "<body>", f"<body>\n{DEMO_BANNER_HTML}", label="picker body"
