@@ -18,3 +18,4 @@ outputs/
 *.sqlite
 *.db
 data/human_execution/
+data/personal/

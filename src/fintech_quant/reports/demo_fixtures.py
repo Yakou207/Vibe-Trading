@@ -21,7 +21,9 @@ from typing import Mapping
 
 from fintech_quant.data.run_artifacts import sha256_file
 from fintech_quant.information.event_nlp import analyze_items, financial_trend, research_consensus
-from fintech_quant.reports.picker import PickerData, resolve_symbol
+from fintech_quant.information.premarket_data import tencent_code
+from fintech_quant.reports.my_stocks import MyStocks
+from fintech_quant.reports.picker import PickerData, pit_stock_payload, resolve_symbol
 from fintech_quant.research import momentum_pool, momentum_pool_v2
 from fintech_quant.research.momentum_setup import Bar, SymbolSeries, screen
 
@@ -1189,3 +1191,27 @@ def demo_premarket_context(
             else None
         ),
     }
+
+
+def demo_my_stocks(picker: PickerData) -> MyStocks:
+    """Fictional watchlist and holdings, priced from the demo bars and kept in memory."""
+    symbols = sorted(picker.members)[:5]
+    raw: dict[str, list[str]] = {}
+    for symbol in symbols:
+        bars = pit_stock_payload(picker, symbol)["chart"]["ohlc"]  # type: ignore[index]
+        fields = [""] * 31
+        fields[1], fields[3], fields[4] = picker.names[symbol], str(bars[-1][3]), str(bars[-2][3])
+        fields[30] = f"{picker.as_of.replace('-', '')}150000"
+        raw[tencent_code(symbol)] = fields
+    price = {s: float(raw[tencent_code(s)][3]) for s in symbols}
+    held = [(symbols[0], 1200, 0.94), (symbols[1], 800, 1.05), (symbols[2], 500, 0.88)]
+    items: list[dict[str, object]] = [
+        {"symbol": s, "name": picker.names[s], "shares": n, "cost": round(price[s] * k, 2)}
+        for s, n, k in held
+    ]
+    items += [{"symbol": s, "name": picker.names[s]} for s in symbols[3:]]
+    items[0]["above"] = round(price[symbols[0]] * 1.08, 2)
+    items[1]["below"] = round(price[symbols[1]] * 0.95, 2)
+    items[3]["above"] = round(price[symbols[3]] * 0.99, 2)
+    items[3]["above_hit"] = {"price": price[symbols[3]], "time": f"{picker.as_of} 14:32"}
+    return MyStocks(None, items=items, fetch=lambda codes: {c: raw[c] for c in codes if c in raw})

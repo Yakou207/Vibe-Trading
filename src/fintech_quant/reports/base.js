@@ -7,9 +7,13 @@ const VD = (() => {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const missing = (v) => v == null || v === "" || Number.isNaN(Number(v));
   /* signed number and percentage, with a real minus sign */
-  const signed = (v, d = 2) => missing(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
+  const signed = (v, d = 2) => {
+    if (missing(v)) return "—";
+    const text = Math.abs(v).toFixed(d);
+    return `${Number(text) === 0 ? "" : v > 0 ? "+" : "−"}${text}`;
+  };
   const signedPct = (v, d = 2) => missing(v) ? "—" : `${signed(v * 100, d)}%`;
-  const direction = (v) => missing(v) || Number(v) === 0 ? "" : v > 0 ? "up" : "down";
+  const direction = (v) => missing(v) || Math.abs(v) < 5e-5 ? "" : v > 0 ? "up" : "down";
 
   const listeners = [];
   const onTheme = (fn) => listeners.push(fn);

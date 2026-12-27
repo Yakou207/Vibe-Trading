@@ -115,6 +115,7 @@ h2 { margin: 0; font: 600 15px/1.3 var(--sans); }
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
   transition: border-color .15s, color .15s, background .15s;
 }
 .btn:hover:not([disabled]), .theme-btn:hover, .tabs button:hover { color: var(--text-primary); border-color: var(--text-muted); }
@@ -141,6 +142,7 @@ th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-mute
 td { padding: 9px 6px; border-bottom: 1px solid var(--grid); color: var(--text-secondary); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; }
+td.num + td:not(.num), th.num + th:not(.num) { padding-left: 20px; }
 tr.click { cursor: pointer; }
 tr.click:hover td { background: var(--surface-hover); }
 
@@ -171,5 +173,6 @@ tr.click:hover td { background: var(--surface-hover); }
   .topbar { gap: 10px 12px; }
   .top-right { width: auto; margin-left: auto; }
   .topbar .meta { display: none; }
+  td.num + td:not(.num), th.num + th:not(.num) { padding-left: 6px; }
   .field { font-size: 16px; } /* below 16px iOS zooms the page on focus */
 }

@@ -22,6 +22,7 @@ if str(SRC) not in sys.path:
 from fintech_quant.reports.demo_fixtures import (  # noqa: E402
     build_demo_workspace,
     demo_jev_payload,
+    demo_my_stocks,
     demo_premarket_context,
     demo_research_payload,
 )
@@ -30,6 +31,7 @@ from fintech_quant.reports.factor_library import (  # noqa: E402
     DEMO_PAYLOAD_PATH,
     render_factor_library_html,
 )
+from fintech_quant.reports.my_stocks import render_my_stocks_html  # noqa: E402
 from fintech_quant.reports.page import nav_html, render_page  # noqa: E402
 from fintech_quant.reports.picker import (  # noqa: E402
     load_picker_data,
@@ -100,6 +102,7 @@ def _static_fetch_shim(bundle: dict[str, object]) -> str:
         "    const u = new URL(raw, 'http://demo.local');\n"
         "    const p = u.pathname;\n"
         "    const q = u.searchParams.get('q') || '';\n"
+        "    if (p === '/api/my') return jsonResp({error: 'demo'});\n"
         "    if (p === '/api/universe') return jsonResp(B.universe);\n"
         "    if (p === '/api/picks') return jsonResp(B.picks);\n"
         "    if (p === '/api/premarket-context') {\n"
@@ -123,7 +126,7 @@ def _static_fetch_shim(bundle: dict[str, object]) -> str:
 
 
 def build_demo_pages(output_dir: Path) -> list[Path]:
-    """Generate the three pages and ``.nojekyll`` into ``output_dir``."""
+    """Generate the pages and ``.nojekyll`` into ``output_dir``."""
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="vibe-trading-pages-") as tmp:
         demo = build_demo_workspace(Path(tmp))
@@ -163,6 +166,19 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
             "jev": jev_map,
         }
 
+        my_html = _replace_required(
+            render_my_stocks_html(
+                demo_my_stocks(picker_data).payload(
+                    {str(r["symbol"]): str(r["state"]) for r in picker_data.screen_results}
+                ),
+                nav=nav_html("/my", static=True),
+                live=False,
+            ),
+            "<body>",
+            f"<body>\n{DEMO_BANNER_HTML}",
+            label="my stocks body",
+        )
+
         picker_html = render_page(
             "picker_template.html",
             title=f"选股 Demo · {picker_data.as_of}",
@@ -188,6 +204,7 @@ def build_demo_pages(output_dir: Path) -> list[Path]:
     written = []
     for name, text in (
         ("index.html", picker_html),
+        ("my.html", my_html),
         ("factors.html", factors_html),
         ("validation.html", desk_html),
         (".nojekyll", ""),
